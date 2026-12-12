@@ -1,4 +1,4 @@
-# Rasterize the original instrument face, half-ring and lower trim for the UE cooker.
+# Rasterize the instrument face, half-ring, enemy badges and lower trim for the UE cooker.
 using namespace System.Drawing
 using namespace System.Drawing.Drawing2D
 using namespace System.Drawing.Imaging
@@ -39,17 +39,17 @@ function Add-RecapPolygon([Color]$Color, [float[]]$XY) {
     try { $graphics.FillPolygon($brush, [PointF[]]$points) } finally { $brush.Dispose() }
 }
 
-Write-RecapTexture 'T_Face' 420 266 {
+Write-RecapTexture 'T_Face' 456 304 {
     # Cut steel top edge with an amber warning tab.
-    $body = [LinearGradientBrush]::new([Point]::new(0,0), [Point]::new(420,215),
+    $body = [LinearGradientBrush]::new([Point]::new(0,0), [Point]::new(456,215),
         [Color]::FromArgb(248,47,43,39), [Color]::FromArgb(239,17,20,23))
-    $graphics.FillRectangle($body, 0, 42, 420, 224)
+    $graphics.FillRectangle($body, 0, 42, 456, 262)
     $body.Dispose()
-    Add-RecapPolygon ([Color]::FromArgb(247,32,30,27)) @(14,0,420,0,420,44,0,44,0,14)
+    Add-RecapPolygon ([Color]::FromArgb(247,32,30,27)) @(14,0,456,0,456,44,0,44,0,14)
     Add-RecapPolygon $gold @(14,0,253,0,229,44,0,44,0,14)
     Add-RecapPolygon $gold @(259,0,267,0,243,44,235,44)
     Add-RecapPolygon ([Color]::FromArgb(145,$gold)) @(272,0,279,0,255,44,248,44)
-    Add-RecapPolygon $gold @(278,0,420,0,420,2,277,2)
+    Add-RecapPolygon $gold @(278,0,456,0,456,2,277,2)
 
     # Hexagonal pulse emblem and clock.
     Add-RecapPolygon $ink @(14,22,23,6,41,6,50,22,41,38,23,38)
@@ -77,25 +77,25 @@ Write-RecapTexture 'T_Face' 420 266 {
     $minor.Dispose()
     $major.Dispose()
 
-    # Outline of the final-hit reticle, health cross and shield.
-    $sight = [Pen]::new($gold,2)
-    $graphics.DrawEllipse($sight,194,65,14,14)
-    $graphics.DrawLine($sight,190,72,197,72)
-    $graphics.DrawLine($sight,205,72,212,72)
-    $graphics.DrawLine($sight,201,61,201,68)
-    $graphics.DrawLine($sight,201,76,201,83)
-    $sight.Dispose()
-    Add-RecapPolygon ([ColorTranslator]::FromHtml('#FF6958')) @(197,138,205,138,205,144,211,144,211,152,205,152,205,158,197,158,197,152,191,152,191,144,197,144)
-    Add-RecapPolygon ([ColorTranslator]::FromHtml('#50D5FF')) @(191,175,201,172,211,175,210,187,201,194,192,187)
-    Add-RecapPolygon ([Color]::FromArgb(28,66,83)) @(201,176,208,178,207,185,201,190)
+    # A separate line for the fatal hit or the selected historical interval.
+    Add-RecapPolygon $gold @(428,19,442,19,435,26)
     $rule = [Pen]::new([Color]::FromArgb(74,$steel),1.4)
-    $graphics.DrawLine($rule,190,122,398,122)
-    $graphics.DrawLine($rule,0,219,420,219)
+    $graphics.DrawLine($rule,20,218,436,218)
+    $graphics.DrawLine($rule,0,257,456,257)
     $rule.Dispose()
+    $sight = [Pen]::new($gold,2)
+    $graphics.DrawEllipse($sight,23,231,14,14)
+    $graphics.DrawLine($sight,19,238,26,238)
+    $graphics.DrawLine($sight,34,238,41,238)
+    $graphics.DrawLine($sight,30,227,30,234)
+    $graphics.DrawLine($sight,30,242,30,249)
+    $sight.Dispose()
 
     # The entire strip is a single target. Keep the key and mouse glyphs fixed.
-    Add-RecapPolygon ([Color]::FromArgb(20,$gold)) @(0,220,420,220,420,266,0,266)
+    Add-RecapPolygon ([Color]::FromArgb(20,$gold)) @(0,258,456,258,456,304,0,304)
+    $graphics.TranslateTransform(0,38)
     Add-RecapPolygon $gold @(19,231,56,231,56,255,19,255)
+    $graphics.TranslateTransform(36,0)
     $mouse = [Pen]::new($steel,2)
     $graphics.DrawArc($mouse,381,231,16,16,180,180)
     $graphics.DrawArc($mouse,381,238,16,16,0,180)
@@ -107,6 +107,74 @@ Write-RecapTexture 'T_Face' 420 266 {
     Add-RecapPolygon $gold @(382,239,383,235,387,232,388,240)
 }
 
+# Compact-only shell with an unmarked dial.
+Write-RecapTexture 'T_Brief' 456 274 {
+    $body = [LinearGradientBrush]::new([Point]::new(0,0), [Point]::new(456,210),
+        [Color]::FromArgb(246,41,39,36), [Color]::FromArgb(241,16,19,23))
+    $graphics.FillRectangle($body,0,36,456,238)
+    $body.Dispose()
+
+    # Cut hazard plate with a short pulse insignia and paired group and time selectors.
+    Add-RecapPolygon ([Color]::FromArgb(246,26,26,25)) @(12,0,456,0,456,38,0,38,0,12)
+    Add-RecapPolygon $gold @(12,0,218,0,197,38,0,38,0,12)
+    Add-RecapPolygon $gold @(224,0,231,0,210,38,203,38)
+    Add-RecapPolygon ([Color]::FromArgb(140,$gold)) @(237,0,242,0,221,38,216,38)
+    Add-RecapPolygon ([Color]::FromArgb(180,$gold)) @(242,0,456,0,456,2,241,2)
+    Add-RecapPolygon $ink @(14,19,22,5,38,5,46,19,38,33,22,33)
+    Add-RecapPolygon $gold @(18,18,25,18,28,10,33,22,35,18,42,18,42,21,37,21,32,28,28,17,27,21,18,21)
+    # Equal cut-corner buttons. The inset labels and hit boxes live in MakeBrief.
+    foreach ($left in 242,345) {
+        $selector = $graphics.Save()
+        $graphics.TranslateTransform($left,0)
+        Add-RecapPolygon ([Color]::FromArgb(55,$gold)) @(6,6,98,6,98,26,92,32,0,32,0,12)
+        Add-RecapPolygon ([Color]::FromArgb(255,42,39,32)) @(7,7,97,7,97,25,91,31,1,31,1,13)
+        $graphics.Restore($selector)
+    }
+    # Draw both arrows so that the symbol is independent of the game's fallback font.
+    Add-RecapPolygon $gold @(315,15,324,15,324,12,330,16,324,20,324,17,315,17)
+    Add-RecapPolygon $gold @(330,21,321,21,321,18,315,22,321,26,321,23,330,23)
+    $clock = [Pen]::new($gold,1.8)
+    $graphics.DrawEllipse($clock,353,12,14,14)
+    $graphics.DrawLines($clock,[Point[]]@([Point]::new(360,14),[Point]::new(360,19),[Point]::new(364,21)))
+    $clock.Dispose()
+    Add-RecapPolygon $gold @(423,17,435,17,429,23)
+
+    # Two-point outer rim around the 68-point arc. The center stays at (94,119).
+    $graphics.FillEllipse([Brushes]::Black,24,49,140,140)
+    $dial = [SolidBrush]::new([Color]::FromArgb(23,25,27))
+    $graphics.FillEllipse($dial,40,65,108,108)
+    $dial.Dispose()
+
+    # Leave the right half neutral for the actual source tint.
+    Add-RecapPolygon ([Color]::FromArgb(14,$gold)) @(0,200,166,200,146,238,0,238)
+    $rule = [Pen]::new([Color]::FromArgb(53,$steel),1.2)
+    $graphics.DrawLine($rule,18,200,438,200)
+    $graphics.DrawLine($rule,0,238,456,238)
+    $rule.Dispose()
+    $sight = [Pen]::new($gold,2)
+    $graphics.DrawEllipse($sight,22,212,14,14)
+    $graphics.DrawLine($sight,18,219,25,219)
+    $graphics.DrawLine($sight,33,219,40,219)
+    $graphics.DrawLine($sight,29,208,29,215)
+    $graphics.DrawLine($sight,29,223,29,230)
+    $sight.Dispose()
+
+    # Muted keycap and left mouse hint keep the footer visually secondary.
+    Add-RecapPolygon ([Color]::FromArgb(246,24,25,26)) @(0,239,456,239,456,274,0,274)
+    $key = [Pen]::new([Color]::FromArgb(159,$steel),1.5)
+    $graphics.DrawRectangle($key,19,247,32,20)
+    $key.Dispose()
+    $mouse = [Pen]::new([Color]::FromArgb(216,$steel),1.6)
+    $graphics.DrawArc($mouse,421,247,14,14,180,180)
+    $graphics.DrawArc($mouse,421,253,14,14,0,180)
+    $graphics.DrawLine($mouse,421,254,421,260)
+    $graphics.DrawLine($mouse,435,254,435,260)
+    $graphics.DrawLine($mouse,421,256,435,256)
+    $graphics.DrawLine($mouse,428,247,428,256)
+    $mouse.Dispose()
+    Add-RecapPolygon $gold @(422,255,423,251,427,248,427,255)
+}
+
 Write-RecapTexture 'T_Arc' 140 140 {
     # One half can sweep either side of the dial using only stock Slate transforms.
     $arc = [Pen]::new([Color]::White,12)
@@ -114,7 +182,16 @@ Write-RecapTexture 'T_Arc' 140 140 {
     $arc.Dispose()
 }
 
-Write-RecapTexture 'T_Trim' 420 10 {
-    Add-RecapPolygon ([Color]::FromArgb(246,24,25,26)) @(0,0,420,0,410,10,0,10)
+Write-RecapTexture 'T_BriefArc' 140 140 {
+    # Grow outwards by two points. Keep the same inner radius for long totals.
+    $arc = [Pen]::new([Color]::White,14)
+    $graphics.DrawArc($arc,9,9,122,122,90,180)
+    $arc.Dispose()
+}
+
+Write-RecapTexture 'T_Trim' 456 10 {
+    Add-RecapPolygon ([Color]::FromArgb(246,24,25,26)) @(0,0,456,0,446,10,0,10)
     Add-RecapPolygon $gold @(0,7,72,7,69,10,0,10)
 }
+
+& "$PSScriptRoot/Draw-Badges.ps1"

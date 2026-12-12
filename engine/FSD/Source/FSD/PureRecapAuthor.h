@@ -4,6 +4,7 @@
 #include "RecapSourceAuthor.h"
 #include "Components/ActorComponent.h"
 #include "GameFramework/Character.h"
+#include "Engine/DataAsset.h"
 #include "PureRecapAuthor.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FHealthChangedSig, float, Health);
@@ -20,6 +21,9 @@ public:
     // Link the cooked graph to the game's effective health getter.
     UFUNCTION(BlueprintPure)
     float GetHealth() const { return 0.f; }
+    // The authority disables damage during spawn and scripted protection.
+    UFUNCTION(BlueprintPure)
+    bool GetCanTakeDamage() const { return true; }
 };
 
 UCLASS(BlueprintType)
@@ -41,6 +45,34 @@ public:
     FHitSig OnPlayerHit;
     UPROPERTY(BlueprintAssignable)
     FHealthChangedSig OnArmorDamaged;
+    // Read the reflected perk flag as well as the computed status.
+    UPROPERTY(BlueprintReadOnly)
+    bool IronWillActive = false;
+    // Exclude perk transitions even when health counters are reset.
+    UFUNCTION(BlueprintPure)
+    bool GetIronWillActive() const { return false; }
+};
+
+UCLASS(BlueprintType)
+class UPawnAffliction : public UDataAsset
+{
+    GENERATED_BODY()
+};
+
+UCLASS(BlueprintType)
+class UPawnAfflictionComponent : public UActorComponent
+{
+    GENERATED_BODY()
+public:
+    // Only the native flag establishes that an effect is present.
+    UFUNCTION(BlueprintPure)
+    bool IsAfflictedBy(UPawnAffliction* Affliction) const { return false; }
+};
+
+UCLASS(BlueprintType)
+class UPlayerAfflictionComponent : public UPawnAfflictionComponent
+{
+    GENERATED_BODY()
 };
 
 UCLASS(BlueprintType)
@@ -50,6 +82,11 @@ class APlayerCharacter : public ACharacter
 public:
     UPROPERTY(BlueprintReadOnly)
     UPlayerHealthComponent* HealthComponent = nullptr;
+    UPROPERTY(BlueprintReadOnly)
+    UPlayerAfflictionComponent* PawnAfflictionComponent = nullptr;
+    // Use the player's actual freeze state.
+    UFUNCTION(BlueprintPure)
+    bool IsFrozen() const { return false; }
     // Read the local downed state through the stock reflected function.
     UFUNCTION(BlueprintPure)
     bool IsDown() const { return false; }

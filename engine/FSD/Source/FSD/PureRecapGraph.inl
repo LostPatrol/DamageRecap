@@ -1,4 +1,4 @@
-// Assemble stock K2 nodes for the cooked Downed Recap graphs.
+// Assemble stock K2 nodes for the cooked Damage Recap graphs.
 
 using K2 = UEdGraphSchema_K2;
 using Math = UKismetMathLibrary;
@@ -248,8 +248,8 @@ struct FRecapGraph
         Array(TEXT("Array_Set"), Field, {{TEXT("Index"), Index}, {TEXT("Item"), Item}, {TEXT("bSizeToFit"), TEXT("false")}});
     }
 
-    // Read the unpaused real time used by the script baseline's rolling window.
-    Pin* Now() { return Value(Gameplay::StaticClass(), TEXT("GetRealTimeSeconds")); }
+    // Use the mission world clock so pausing solo play does not age the selection.
+    Pin* Now() { return Value(Gameplay::StaticClass(), TEXT("GetTimeSeconds")); }
 };
 
 // Compare object references, including null references.
@@ -288,6 +288,35 @@ Pin* Starts(FRecapGraph& G, Pin* Name, const TCHAR* Prefix)
     return G.Str(TEXT("StartsWith"), {{TEXT("SourceString"), Name}, {TEXT("InPrefix"), Prefix}});
 }
 
+// Choose an expression without changing an execution branch.
+Pin* PickText(FRecapGraph& G, Pin* Test, FRecapArg Yes, FRecapArg No)
+{
+    return G.Value(Math::StaticClass(), TEXT("SelectString"), {
+        {TEXT("A"), Yes}, {TEXT("B"), No}, {TEXT("bPickA"), Test}});
+}
+
+// Select a time or a measured value.
+Pin* PickNumber(FRecapGraph& G, Pin* Test, FRecapArg Yes, FRecapArg No)
+{
+    return G.Value(Math::StaticClass(), TEXT("SelectFloat"), {
+        {TEXT("A"), Yes}, {TEXT("B"), No}, {TEXT("bPickA"), Test}});
+}
+
+// Combine short fragments for a single scaled HUD line.
+Pin* Caption(FRecapGraph& G, std::initializer_list<FRecapArg> Parts)
+{
+    auto Part = Parts.begin();
+    FRecapArg Value = *Part++;
+    while (Part != Parts.end()) Value = Join(G, Value, *Part++);
+    return Value.Value;
+}
+
+// Keep down detection independent of the time being reviewed while alive.
+Pin* ReviewTime(FRecapGraph& G)
+{
+    return PickNumber(G, G.Get(TEXT("Browsing")), G.Get(TEXT("BrowseTime")), G.Get(TEXT("DownedAt")));
+}
+
 // Append to one of the widget's typed arrays.
 void Append(FRecapGraph& G, const TCHAR* Field, FRecapArg Value, bool Unique = false)
 {
@@ -313,6 +342,12 @@ Pin* RecapInput(const FRecapGraph& G, const TCHAR* Name)
     TArray<UK2Node_FunctionEntry*> Entries;
     G.Graph->GetNodesOfClass(Entries);
     return Port(Entries[0], Name);
+}
+
+// Keep identifiers independent of the game's current display language.
+Pin* LocalText(FRecapGraph& G, FRecapArg English, FRecapArg Chinese)
+{
+    return PickText(G, G.Get(TEXT("Chinese")), Chinese, English);
 }
 
 // Validate each dependency layer before adding graphs that invoke it.

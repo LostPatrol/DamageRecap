@@ -1,27 +1,72 @@
-<!-- Player guide and build entry point for the client-only Blueprint Pak. -->
-# Downed Recap / 倒地伤害回顾
+<!-- Bilingual player guide and build entry point for the client-only Blueprint Pak. -->
+# Damage Recap / 承伤复盘
 
-A client-side damage recap for Deep Rock Galactic. When you go down, the dial shows how much health and shield you lost in the last eight seconds. Press **F7** for a breakdown by source. Only players who want their own recap need the Pak.
+![Damage Recap compact HUD showing damage sources and the final hit](docs/cover.jpg)
 
-倒地时，屏幕右侧会显示最后一击和倒地前 **8 秒** 的实际承伤。环内是总量，红色代表生命，蓝色代表护盾。按 **F7** 或按住 **左 Alt** 点击 **Details**，即可展开或收起各来源的伤害和占比。获救后面板自动关闭。
+**Review the damage you took at any point in a Deep Rock Galactic mission.** Press **F7** to inspect an interval while alive, revisit a down or play back your damage history on the Space Rig. Only the player viewing the recap needs the mod.
 
-<img src="docs/recap.png" width="416" alt="Downed Recap in game, showing 145 health and 25 shield lost">
+**整局承伤，随时复盘。** 存活时按 **F7** 查看任意时段，倒地时自动显示前 **8 秒** 的伤害来源和最后一击。回到太空站后，进入下一座洞穴前仍能查看上局。只需自己安装。
 
-## 安装
+[mod.io](https://mod.io/g/drg/m/damage-recap) · [GitHub Releases](https://github.com/LostPatrol/DamageRecap/releases) · [动画演示 / Animated guide](docs/overview.md)
 
-1. 从 [GitHub Releases](https://github.com/LostPatrol/DownedRecap/releases/latest) 下载并解压 `DownedRecap-1.0.0.zip`。
-2. 用 MINT 或 MintCat 添加 `DownedRecap_P.pak`，应用后重启游戏。房主和客机均可独立安装。无需 UE4SS。
-3. 从旧测试版升级时，替换旧 Pak。使用过 JS 版的玩家还需停用 `DownedRecapAttribution_P.pak` 和对应的 `DownedRecap` 脚本。
+## Quick start / 快速上手
 
-## 统计口径
+| Action / 操作 | English | 中文 |
+| --- | --- | --- |
+| **F7** | Open or close details. Reopen while alive to refresh the snapshot. | 打开或关闭详情。存活时重新打开可刷新快照。 |
+| **Left Alt** + **Source ⇄** | Switch between sources and damage types without changing the interval. | 按住左 Alt 点击「来源」或「类型」，保留选区切换分组。 |
+| **Left Alt** + **8s** | Open the timeline. Drag either end to select a range, drag the middle to pan, or scroll to zoom. | 按住左 Alt 点击时间。拖动两端选择区间，拖动中间平移，滚轮缩放。 |
+| **Vitals** / **Play** | See health and shields or replay the selected data at 0.5×, 1× or 2×. | 查看血盾曲线，或以 0.5×、1×、2× 回放所选数据。 |
+| **Last Mission** | Back on the rig, press F7 to review your last mission until the next cave loads. | 回到太空站后按 F7 查看「上局复盘」，进入下一次任务时清除。 |
 
-每次按本机观察到的血量和护盾下降计数。治疗与回盾不会抵消之前的损失，致命一击只计实际扣除的部分。面板优先显示敌人或队友名，缺少对象时使用伤害类型。
+<img src="docs/range-en.gif" width="44%" alt="Select a time range and switch from sources to damage types"> <img src="docs/range.gif" width="44%" alt="调整时间区间，按来源或类型复盘">
 
-网络同步有时会把多次攻击合为一次扣减。客机无法可靠拆分的部分计入总量，归在 **Unattributed** 下。数值与百分比分别四舍五入。
+## Installation / 安装
 
-## 构建
+1. Download the ZIP from [Releases](https://github.com/LostPatrol/DamageRecap/releases) and extract it. Full mission history requires version 1.1.0 or later.
+2. Load `DamageRecap_P.pak` with **MINT** or **MintCat**, apply and restart. If upgrading, remove the old `DownedRecap_P.pak` first.
+3. Hosts and guests can install independently. No UE4SS or Mod Hub required. The HUD follows the game language, using Simplified Chinese for Chinese and English otherwise.
 
-Windows、PowerShell 7.4+、Unreal Engine 4.27.2 和兼容的 Visual Studio C++ 工具链。默认使用 `%ProgramFiles%\Epic Games\UE_4.27`。在项目根目录运行以下命令。
+从 [Releases](https://github.com/LostPatrol/DamageRecap/releases) 下载并解压 ZIP。整局复盘需要 1.1.0 或更高版本。用 **MINT** 或 **MintCat** 加载 `DamageRecap_P.pak`，应用后重启游戏。升级时请先移除旧版 `DownedRecap_P.pak`，避免重复加载。房主和客机都可独立安装，无需 UE4SS 或 Mod Hub。用过早期 JS 版的玩家还需停用 `DownedRecapAttribution_P.pak` 和对应脚本。
+
+## Reading the recap / 如何读图
+
+The [top source](docs/recap.png) and the last hit can differ. The Slasher dealt 86 of the 170 damage below. The Mactera Spawn landed the final hit. Switching to [damage types](docs/recap-type-en.png) groups the same 170 points into kinetic and poison damage.
+
+伤害最高的来源和最后一击可能不同。图中刀锋异虫造成了 86 点伤害，最后一击来自吐刺异虫蝇。切到类型，同样的 170 点承伤分成动能和中毒。
+
+<img src="docs/recap-composition.png" width="48%" alt="刀锋异虫造成的伤害最多，吐刺异虫蝇打出最后一击"> <img src="docs/recap-type.png" width="48%" alt="按动能和中毒分组，承伤总量和最后一击不变">
+
+<details>
+<summary>Controls and display / 详细操作和显示设置</summary>
+
+Hold **Left Alt** to interact. Click a row to filter by source or type. Select a red tick to revisit a down, or double-click the timeline to restore the eight-second view. Release the key to call for help or spectate. The compact panel closes on revival. Under **HUD**, adjust the position, scale, opacity or contrast.
+
+- 时间轴可选 **24 秒 / 2 分钟 / 整局**。滚轮在端点上每格微调半秒，双击柱图或点 **重置 8 秒** 恢复默认。底部细轨可平移，红色刻度对应历次倒地。
+- 存活时打开详情会固定本次快照，后台仍在记录。松开左 Alt 可以继续操作角色、求救或观战。获救后面板自动收起。
+
+- **按来源 / 按类型** 切换分组。点一行查看它的另一维构成，点筛选名返回。悬停图柱可查看该段承伤、主要贡献者和可见状态。
+- **本次 / Life** 选中本次生命。**自动 / Auto** 按受击间隔和恢复估算所选倒地的致死片段，再点一次恢复 8 秒。**险境 / Peak** 轮换整局最大单次采样、最高一秒承伤和随后得到治疗的最低血量。
+- **血盾 / Vitals** 显示实际观测值，上方生命、下方护盾，白色标破盾，金色标新生命。图顶的绿条表示检测到保护，紫条表示检测到异常状态。图表按每格末尾采样，放大可查看短时变化。
+- **播放 / Play** 回放选区。可暂停或切换 0.5×、1×、2×。圆环保留选区总览，读数显示到当前时刻的累计承伤，指针颜色对应最近半秒主要分组。
+- **设置 / HUD** 可拖动、左右停靠、调整大小和透明度、切换高对比配色。选项保存在独立的 `LostPatrol_DownedRecap_HUD_1` 本地槽。
+- 简版和详情自动跟随游戏语言，中文环境显示简体中文，其他语言显示英文。切换时保留当前选区，昵称按可用宽度显示，过长时以「…」结尾，统计仍按完整名称分组。游戏字体缺少的字符可能显示为替代符号。
+
+</details>
+
+## What counts / 统计口径
+
+Totals include health and shield loss observed locally since joining. Recovery never cancels earlier damage. Ineffective hits and overkill add nothing. Network updates may merge hits or omit recovery. Confirmed losses can be marked **Unattributed**. A single local record, which may include player names, is kept until the next cave loads.
+
+只记录加入本任务以来本机观察到的生命和护盾有效损失，获救后保留，切换任务清空。出生保护、复活无敌和钢铁意志期间的无效命中计零。治疗与回盾不会抵消之前的损失，致命一击只计实际扣除的部分。面板优先显示敌人或队友名，缺少对象时使用伤害类型。
+
+离开洞穴时，本机将最近一次任务的承伤、血盾、可见状态、倒地时间和来源信息（含相关玩家昵称）存入独立的 `LostPatrol_DownedRecap_Last_1` 槽。下次进入洞穴时清除。中途退出只能回看已记录的部分。
+
+来源和类型是同一批损失的两种分组方式。网络同步可能合并多次攻击或省略中间的恢复，单次采样可能包含多次命中。客机只能统计实际收到的扣减，无法可靠拆分的部分计入总量，归在 **Unattributed** 下。圆环与柱高使用实际伤害值。整数占比用最大余数法分配，合计为 100%。余数相同的项目可能相差 1 个百分点。
+
+## Build / 构建
+
+Windows · PowerShell 7.4+ · Unreal Engine 4.27.2 · Visual Studio C++。默认使用 `%ProgramFiles%\Epic Games\UE_4.27`。在项目根目录运行以下命令。
 
 ```powershell
 ./scripts/Build-PurePak.ps1 -Package

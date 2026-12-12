@@ -1,6 +1,6 @@
 # Author, cook and verify the Blueprint HUD and its original textures.
 #Requires -Version 7.4
-param([string]$BuildRoot = "$env:LOCALAPPDATA/DRGModBuild/DownedRecap", [switch]$Package, [string]$VerifiedPak)
+param([string]$BuildRoot = "$env:LOCALAPPDATA/DRGModBuild/DamageRecap", [switch]$Package, [string]$VerifiedPak)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -10,13 +10,14 @@ $root = Split-Path -Parent $PSScriptRoot
 function Write-PurePackage($PakPath) {
     $dist = Join-Path $root 'dist'
     $null = New-Item -ItemType Directory -Path $dist -Force
-    $output = Join-Path $dist 'DownedRecap-1.0.0.zip'
+    # Rename the package only. Keep the asset paths stable for saved HUD preferences.
+    $output = Join-Path $dist 'DamageRecap-1.1.0.zip'
     $staged = Join-Path $dist ([IO.Path]::GetRandomFileName())
     try {
         $archive = [IO.Compression.ZipFile]::Open($staged, [IO.Compression.ZipArchiveMode]::Create)
         try {
             $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $PakPath,
-                'DownedRecap_P.pak', [IO.Compression.CompressionLevel]::Optimal)
+                'DamageRecap_P.pak', [IO.Compression.CompressionLevel]::Optimal)
             $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $root 'LICENSE'),
                 'LICENSE', [IO.Compression.CompressionLevel]::Optimal)
         } finally { $archive.Dispose() }
@@ -63,7 +64,7 @@ Invoke-Stage $editor 'registry' ($author + @("-RegistryInput=$cook/FSD/AssetRegi
 
 $response = Join-Path $run 'PakFiles.txt'
 $entries = @('"{0}/AssetRegistry.bin" "../../../FSD/AssetRegistry.bin"' -f $run)
-foreach ($asset in 'InitCave','WBP_PureDownedRecap','T_Face','T_Arc','T_Trim') {
+foreach ($asset in 'InitCave','InitSpacerig','BP_RecapSettings','BP_LastRecap','WBP_PureDownedRecap','T_Face','T_Brief','T_Arc','T_BriefArc','T_Trim','T_Badges') {
     foreach ($ext in 'uasset','uexp') {
         $relative = "Content/DownedRecapPak/$asset.$ext"
         $entry = Join-Path $cook "FSD/$relative"
@@ -77,11 +78,11 @@ foreach ($asset in 'InitCave','WBP_PureDownedRecap','T_Face','T_Arc','T_Trim') {
     }
 }
 $entries | Set-Content -LiteralPath $response -Encoding utf8NoBOM
-$pak = Join-Path $run 'DownedRecap_P.pak'
+$pak = Join-Path $run 'DamageRecap_P.pak'
 $unrealPak = Join-Path $engine 'Binaries/Win64/UnrealPak.exe'
 Invoke-Stage $unrealPak 'pack' @($pak,"-Create=$response",'-abslog=NUL')
 Invoke-Stage $unrealPak 'verify' @($pak,'-Test','-abslog=NUL')
 Invoke-Stage $unrealPak 'list' @($pak,'-List','-abslog=NUL')
 Copy-Item -LiteralPath $pak -Destination $BuildRoot -Force
-Get-FileHash -LiteralPath (Join-Path $BuildRoot 'DownedRecap_P.pak')
+Get-FileHash -LiteralPath (Join-Path $BuildRoot 'DamageRecap_P.pak')
 if ($Package) { Write-PurePackage $pak }
