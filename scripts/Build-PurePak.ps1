@@ -1,0 +1,87 @@
+# Author, cook and verify the Blueprint HUD and its original textures.
+#Requires -Version 7.4
+param([string]$BuildRoot = "$env:LOCALAPPDATA/DRGModBuild/DownedRecap", [switch]$Package, [string]$VerifiedPak)
+
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+$root = Split-Path -Parent $PSScriptRoot
+
+# Package the exact Pak tested in game when a verified path is supplied.
+function Write-PurePackage($PakPath) {
+    $dist = Join-Path $root 'dist'
+    $null = New-Item -ItemType Directory -Path $dist -Force
+    $output = Join-Path $dist 'DownedRecap-1.0.0.zip'
+    $staged = Join-Path $dist ([IO.Path]::GetRandomFileName())
+    try {
+        $archive = [IO.Compression.ZipFile]::Open($staged, [IO.Compression.ZipArchiveMode]::Create)
+        try {
+            $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $PakPath,
+                'DownedRecap_P.pak', [IO.Compression.CompressionLevel]::Optimal)
+            $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $root 'LICENSE'),
+                'LICENSE', [IO.Compression.CompressionLevel]::Optimal)
+        } finally { $archive.Dispose() }
+        [IO.File]::Move($staged, $output, $true)
+    } finally {
+        if (Test-Path -LiteralPath $staged) { Remove-Item -LiteralPath $staged }
+    }
+    Get-FileHash -LiteralPath $output -Algorithm SHA256
+}
+
+if ($VerifiedPak) {
+    Write-PurePackage (Resolve-Path -LiteralPath $VerifiedPak).Path
+    return
+}
+
+$fixture = Join-Path $root 'engine/FSD'
+$engine = Join-Path $env:ProgramFiles 'Epic Games/UE_4.27/Engine'
+$project = Join-Path $BuildRoot 'FSD.uproject'
+$run = Join-Path $BuildRoot ('evidence-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+$source = Join-Path $BuildRoot 'Source/FSD'
+$null = New-Item -ItemType Directory -Path $source,$run -Force
+& "$PSScriptRoot/Draw-Hud.ps1" -BuildRoot $BuildRoot
+Copy-Item -LiteralPath "$fixture/FSD.uproject" -Destination $project -Force
+Copy-Item -LiteralPath "$fixture/Source/FSDEditor.Target.cs" -Destination "$BuildRoot/Source" -Force
+Get-ChildItem -LiteralPath "$fixture/Source/FSD" -File | Copy-Item -Destination $source -Force
+
+# Record each engine tool's output independently of the packaged payload.
+function Invoke-Stage($Tool, $Name, $Arguments) {
+    & $Tool @Arguments *> "$run/$Name.log"
+    if ($LASTEXITCODE) { Get-Content -LiteralPath "$run/$Name.log" -Tail 50 | Out-Host; throw "$Name failed in $run" }
+}
+
+Write-Host "Pure Pak evidence: $run"
+$common = @($project,'-unattended','-nullrhi','-nosplash','-nosound','-nocrashreports')
+$editor = Join-Path $engine 'Binaries/Win64/UE4Editor-Cmd.exe'
+$author = $common + '-run=PureRecapAuthor'
+Invoke-Stage "$engine/Build/BatchFiles/Build.bat" 'compile' @('FSDEditor','Win64','Development',"-Project=$project",'-WaitMutex','-NoHotReloadFromIDE')
+Invoke-Stage $editor 'author' ($author + "-abslog=$run/author-editor.log")
+if (!(Select-String -LiteralPath "$run/author-editor.log" -SimpleMatch 'DOWNED_RECAP_PURE_AUTHORED' -Quiet)) { throw 'Blueprint authoring did not finish.' }
+$cook = Join-Path $run 'Cooked'
+Invoke-Stage $editor 'cook' ($common + @('-run=Cook','-TargetPlatform=WindowsNoEditor','-NoDefaultMaps','-NoGameAlwaysCook',
+    '-unversioned',"-CookDir=$BuildRoot/Content/DownedRecapPak","-OutputDir=$cook","-abslog=$run/cook-editor.log"))
+Invoke-Stage $editor 'registry' ($author + @("-RegistryInput=$cook/FSD/AssetRegistry.bin","-RegistryOutput=$run/AssetRegistry.bin","-abslog=$run/registry-editor.log"))
+
+$response = Join-Path $run 'PakFiles.txt'
+$entries = @('"{0}/AssetRegistry.bin" "../../../FSD/AssetRegistry.bin"' -f $run)
+foreach ($asset in 'InitCave','WBP_PureDownedRecap','T_Face','T_Arc','T_Trim') {
+    foreach ($ext in 'uasset','uexp') {
+        $relative = "Content/DownedRecapPak/$asset.$ext"
+        $entry = Join-Path $cook "FSD/$relative"
+        if (!(Test-Path -LiteralPath $entry -PathType Leaf)) { throw "Missing $entry" }
+        $entries += '"{0}" "../../../FSD/{1}"' -f $entry,$relative
+    }
+    # Some target settings move UI texture data into a separate bulk file.
+    $bulk = "Content/DownedRecapPak/$asset.ubulk"
+    if (Test-Path -LiteralPath "$cook/FSD/$bulk") {
+        $entries += '"{0}" "../../../FSD/{1}"' -f "$cook/FSD/$bulk",$bulk
+    }
+}
+$entries | Set-Content -LiteralPath $response -Encoding utf8NoBOM
+$pak = Join-Path $run 'DownedRecap_P.pak'
+$unrealPak = Join-Path $engine 'Binaries/Win64/UnrealPak.exe'
+Invoke-Stage $unrealPak 'pack' @($pak,"-Create=$response",'-abslog=NUL')
+Invoke-Stage $unrealPak 'verify' @($pak,'-Test','-abslog=NUL')
+Invoke-Stage $unrealPak 'list' @($pak,'-List','-abslog=NUL')
+Copy-Item -LiteralPath $pak -Destination $BuildRoot -Force
+Get-FileHash -LiteralPath (Join-Path $BuildRoot 'DownedRecap_P.pak')
+if ($Package) { Write-PurePackage $pak }

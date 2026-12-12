@@ -1,0 +1,15 @@
+# Local build products, workspace notes and superseded JavaScript prototypes.
+/dist/
+/MEMORY.md
+/README-PurePak.md
+/js/
+/scripts/Build-AttributionPak.ps1
+/scripts/Build-TestPackage.ps1
+/engine/FSD/Binaries/
+/engine/FSD/Intermediate/
+/engine/FSD/Saved/
+/engine/FSD/Content/
+/engine/FSD/DerivedDataCache/
+.vs/
+*.sln
+*.suo
