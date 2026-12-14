@@ -11,7 +11,7 @@ function Write-PurePackage($PakPath) {
     $dist = Join-Path $root 'dist'
     $null = New-Item -ItemType Directory -Path $dist -Force
     # Rename the package only. Keep the asset paths stable for saved HUD preferences.
-    $output = Join-Path $dist 'DamageRecap-1.1.0.zip'
+    $output = Join-Path $dist 'DamageRecap-1.2.0-test.1.zip'
     $staged = Join-Path $dist ([IO.Path]::GetRandomFileName())
     try {
         $archive = [IO.Compression.ZipFile]::Open($staged, [IO.Compression.ZipArchiveMode]::Create)
@@ -39,6 +39,22 @@ $project = Join-Path $BuildRoot 'FSD.uproject'
 $run = Join-Path $BuildRoot ('evidence-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 $source = Join-Path $BuildRoot 'Source/FSD'
 $null = New-Item -ItemType Directory -Path $source,$run -Force
+# These editor interfaces are supplied at runtime only by the optional Mod Hub.
+$devkit = Join-Path $BuildRoot 'Content/_ModHub'
+$null = New-Item -ItemType Directory -Path $devkit -Force
+$revision = 'd6ff9fac56abf15937a01824332aa970232768f6'
+$hashes = @{
+    IHub = 'C1AB428E26A86336B62D6CAB88DF85BA361863BE688D1E41FB3D8169FF75E069'
+    IHubMod = 'F5BDEEB6A9D90D06BCE78CAED4E6F156101D22191C885B5D2965980CD776E7ED'
+    IHubPageWidget = '77409B31C25966FEC0CC0E4A334AFC4EB172BB40542BAC3D7436ADA133911A41'
+}
+foreach ($name in $hashes.Keys) {
+    $file = "$devkit/$name.uasset"
+    if (!(Test-Path $file)) {
+        Invoke-WebRequest "https://raw.githubusercontent.com/trumank/drg-mods/$revision/Content/_ModHub/$name.uasset" -OutFile $file
+    }
+    if ((Get-FileHash $file).Hash -ne $hashes[$name]) { throw "Unexpected editor interface in $file" }
+}
 & "$PSScriptRoot/Draw-Hud.ps1" -BuildRoot $BuildRoot
 Copy-Item -LiteralPath "$fixture/FSD.uproject" -Destination $project -Force
 Copy-Item -LiteralPath "$fixture/Source/FSDEditor.Target.cs" -Destination "$BuildRoot/Source" -Force
@@ -64,7 +80,8 @@ Invoke-Stage $editor 'registry' ($author + @("-RegistryInput=$cook/FSD/AssetRegi
 
 $response = Join-Path $run 'PakFiles.txt'
 $entries = @('"{0}/AssetRegistry.bin" "../../../FSD/AssetRegistry.bin"' -f $run)
-foreach ($asset in 'InitCave','InitSpacerig','BP_RecapSettings','BP_LastRecap','WBP_PureDownedRecap','T_Face','T_Brief','T_Arc','T_BriefArc','T_Trim','T_Badges') {
+foreach ($asset in 'InitCave','InitSpacerig','BP_RecapSettings','BP_LastRecap','WBP_PureDownedRecap',
+    'BP_RecapHub','WBP_MissionPage','WBP_OptionsPage','T_Face','T_Brief','T_Arc','T_BriefArc','T_Trim','T_Badges') {
     foreach ($ext in 'uasset','uexp') {
         $relative = "Content/DownedRecapPak/$asset.$ext"
         $entry = Join-Path $cook "FSD/$relative"

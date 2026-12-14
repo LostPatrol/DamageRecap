@@ -315,7 +315,7 @@ void MakeFace(UWidgetTree* Tree, UCanvasPanel* Parent)
     Fatal->SetStretch(EStretch::None);
     Fatal->SetClipping(EWidgetClipping::ClipToBounds);
     Button(Tree, Face, TEXT("DetailButton"), 0, 258, PanelWidth, 46);
-    AddLabel(Tree, Face, TEXT("Keycap"), 19, 269, 37, 24, 14, Black, TEXT("F7"), HAlign_Center, 0, true);
+    AddLabel(Tree, Face, TEXT("Keycap"), 19, 269, 37, 24, 14, Black, TEXT(""), HAlign_Center, 0, true);
     AddLabel(Tree, Face, TEXT("DetailButtonText"), 68, 260, 160, 42, 15, Accent, TEXT(""), HAlign_Left, 55, true);
     AddLabel(Tree, Face, TEXT("DetailHint"), 250, 260, 154, 42, 13, Soft, TEXT(""), HAlign_Right, 40);
 }
@@ -348,7 +348,13 @@ void MakeRows(UWidgetTree* Tree, UVerticalBox* Body)
     Details->bIsVariable = true;
     Details->SetVisibility(ESlateVisibility::Collapsed);
     Body->AddChildToVerticalBox(Details);
-    auto* Header = Foldout(Tree, Details, NAME_None, 52);
+    auto* Dock = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PoolDock"));
+    Dock->bIsVariable = true;
+    Details->AddChildToVerticalBox(Dock);
+    auto* Holder = Tree->ConstructWidget<UVerticalBox>();
+    Dock->SetContent(Holder);
+    auto* Header = Foldout(Tree, Holder, TEXT("Pools"), 52);
+    Holder->GetChildAt(0)->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     AddLabel(Tree, Header, TEXT("HealthLabel"), 20, 2, 60, 46, 14, Soft, TEXT(""));
     AddLabel(Tree, Header, TEXT("HealthPool"), 85, 2, 55, 46, 16, HealthColor, TEXT(""), HAlign_Left, 0, true);
     AddLabel(Tree, Header, TEXT("ShieldLabel"), 147, 2, 59, 46, 14, Soft, TEXT(""));
@@ -379,9 +385,56 @@ void MakeArchiveTab(UWidgetTree* Tree, UCanvasPanel* Canvas)
     Paint(Tree, Tab, 0, 0, 185, 40, FLinearColor(.009f, .010f, .012f, .91f));
     Paint(Tree, Tab, 0, 0, 4, 40, Accent);
     Paint(Tree, Tab, 13, 8, 35, 24, Accent);
-    AddLabel(Tree, Tab, TEXT("ArchiveKey"), 13, 8, 35, 24, 13, Black, TEXT("F7"), HAlign_Center, 0, true);
+    AddLabel(Tree, Tab, TEXT("ArchiveKey"), 13, 8, 35, 24, 13, Black, TEXT(""), HAlign_Center, 0, true);
     AddLabel(Tree, Tab, TEXT("ArchiveLabel"), 56, 0, 119, 40, 14, Ink, TEXT(""), HAlign_Center, 45, true);
     Button(Tree, Tab, TEXT("ArchiveButton"), 0, 0, 185, 40);
+}
+
+// Supply fixed-width columns inside one proportional, DPI-independent Hub layout.
+void MakeEmbeddedLayout(UWidgetTree* Tree, UCanvasPanel* Canvas)
+{
+    auto* Scale = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("Spread"));
+    Scale->bIsVariable = true;
+    Scale->SetVisibility(ESlateVisibility::Collapsed);
+    Scale->SetStretch(EStretch::ScaleToFit);
+    auto* Anchor = Canvas->AddChildToCanvas(Scale);
+    Anchor->SetAnchors(FAnchors(0,0,1,1));
+    Anchor->SetOffsets(FMargin(10));
+    auto* Columns = Tree->ConstructWidget<UHorizontalBox>();
+    auto* Slot = CastChecked<UScaleBoxSlot>(Scale->AddChild(Columns));
+    Slot->SetHorizontalAlignment(HAlign_Center);
+    Slot->SetVerticalAlignment(VAlign_Center);
+    for (bool Left : {true, false})
+    {
+        auto* Width = Tree->ConstructWidget<USizeBox>();
+        Width->SetWidthOverride(PanelWidth);
+        auto* Column = Columns->AddChildToHorizontalBox(Width);
+        Column->SetPadding(FMargin(5,0));
+        Column->SetVerticalAlignment(VAlign_Top);
+        auto* Stack = Tree->ConstructWidget<UVerticalBox>();
+        Width->SetContent(Stack);
+        const auto Cell = [&](const TCHAR* Id) {
+            auto* Box = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), Id);
+            Box->bIsVariable = true;
+            Stack->AddChildToVerticalBox(Box);
+            return Box;
+        };
+        if (Left)
+        {
+            auto* Crop = Cell(TEXT("PageFace"));
+            Crop->SetHeightOverride(258);
+            Crop->SetClipping(EWidgetClipping::ClipToBoundsAlways);
+            Cell(TEXT("PagePools"));
+        }
+        else
+        {
+            auto* Banner = Foldout(Tree, Stack, NAME_None, 44);
+            Paint(Tree, Banner, 0, 0, PanelWidth, 3, Accent);
+            AddLabel(Tree, Banner, TEXT("PageTitle"), 20, 3, 416, 41, 16, Accent, TEXT(""), HAlign_Left, 55, true);
+            Cell(TEXT("PageTrack"));
+            Cell(TEXT("PageRows"));
+        }
+    }
 }
 
 // Keep the recap clear of the native call-for-help and spectate controls.
@@ -392,6 +445,7 @@ void MakeTree(UWidgetBlueprint* BP)
     Tree->RootWidget = Canvas;
     Canvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     MakeArchiveTab(Tree, Canvas);
+    MakeEmbeddedLayout(Tree, Canvas);
     auto* Panel = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RecapPanel"));
     Panel->bIsVariable = true;
     Panel->SetRenderTransformPivot(FVector2D(1.f, 0.f));
@@ -402,7 +456,8 @@ void MakeTree(UWidgetBlueprint* BP)
     Slot->SetAlignment(FVector2D(1.f, 0.f));
     Slot->SetPosition(FVector2D(-32.f, 0.f));
     Slot->SetAutoSize(true);
-    auto* Body = Tree->ConstructWidget<UVerticalBox>();
+    auto* Body = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PanelBody"));
+    Body->bIsVariable = true;
     Body->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     Panel->SetContent(Body);
     auto* Fixed = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("FaceBox"));
@@ -416,7 +471,8 @@ void MakeTree(UWidgetBlueprint* BP)
     MakeFace(Tree, Face);
     MakeTimeline(Tree, Body);
     MakeRows(Tree, Body);
-    auto* Trim = Tree->ConstructWidget<UImage>();
+    auto* Trim = Tree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("BottomTrim"));
+    Trim->bIsVariable = true;
     Trim->SetBrushFromTexture(RecapTexture(TEXT("Trim"), PanelWidth, 10));
     Trim->SetBrushSize(FVector2D(PanelWidth, 10));
     Trim->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -611,7 +667,8 @@ void Render(UBlueprint* BP)
     auto* Title = LocalText(G, TEXT("DAMAGE RECAP"), TEXT("承伤复盘"));
     Label(G, TEXT("Title"), PickText(G, G.Get(TEXT("Archived")), LocalText(G, TEXT("LAST MISSION"), TEXT("上局复盘")), Title));
     Label(G, TEXT("TotalLabel"), LocalText(G, TEXT("DAMAGE"), TEXT("承伤")));
-    Label(G, TEXT("DetailHint"), LocalText(G, TEXT("HOLD LEFT ALT"), TEXT("按住左 Alt")));
+    G.Local(TEXT("KeyLabels"));
+    Label(G, TEXT("PageTitle"), LocalText(G, TEXT("MISSION TIMELINE"), TEXT("任务时间轴")));
     G.If(G.Get(TEXT("Expanded")), [&] { G.Local(TEXT("PlayLabels")); });
     G.Local(TEXT("PositionPanel"));
     G.Local(TEXT("BuildPalette"));
@@ -641,8 +698,10 @@ void Render(UBlueprint* BP)
         Label(G, TEXT("PeakButtonText"), PickText(G, G.Calc(TEXT("Greater_FloatFloat"), G.Get(TEXT("SavedHit")), Epsilon),
             LocalText(G, TEXT("Peak"), TEXT("险境")), TEXT("—")));
         Label(G, TEXT("LifeButtonText"), LocalText(G, TEXT("Life"), TEXT("本次")));
-        G.If(G.Get(TEXT("ShowPrefs")), [&] { Visible(G, TEXT("Preferences"), true, true); },
-            [&] { Visible(G, TEXT("Preferences"), false); });
+        G.If(Not(G, G.Get(TEXT("HubActive"))), [&] {
+            G.If(G.Get(TEXT("ShowPrefs")), [&] { Visible(G, TEXT("Preferences"), true, true); },
+                [&] { Visible(G, TEXT("Preferences"), false); });
+        });
         G.If(G.Get(TEXT("ByKind")), [&] { Label(G, TEXT("Mode"), LocalText(G, TEXT("BY TYPE   ⇄"), TEXT("按类型   ⇄"))); },
             [&] { Label(G, TEXT("Mode"), LocalText(G, TEXT("BY SOURCE   ⇄"), TEXT("按来源   ⇄"))); });
         G.If(G.Get(TEXT("Drilling")), [&] {
@@ -671,7 +730,7 @@ void Render(UBlueprint* BP)
     });
     RenderTimeline(G);
     PresentFace(G);
-    Visible(G, TEXT("RecapPanel"), true, true);
+    G.If(Not(G, G.Get(TEXT("HubReview"))), [&] { Visible(G, TEXT("RecapPanel"), true, true); });
 }
 
 // Bind each stock UMG control to its corresponding generated function.
@@ -702,6 +761,10 @@ void BindDetails(UBlueprint* BP)
     End.Local(TEXT("MoveHandle"), {{TEXT("Value"), TEXT("0")}});
     auto G = RecapFunction(BP, TEXT("BindDetails"));
     G.Local(TEXT("ReadPrefs"));
+    BindControl(G, TEXT("RigChoice"), TEXT("CycleRigMode"));
+    BindControl(G, TEXT("ResetKeys"), TEXT("DefaultKeys"));
+    BindControl(G, TEXT("OpenPicker"), TEXT("SetHotKey"), UInputKeySelector::StaticClass(), TEXT("OnKeySelected"));
+    BindControl(G, TEXT("HoldPicker"), TEXT("SetInteractKey"), UInputKeySelector::StaticClass(), TEXT("OnKeySelected"));
     BindControl(G, TEXT("ArchiveButton"), TEXT("OpenArchive"));
     BindReview(G);
     BindControl(G, TEXT("BriefDetails"), TEXT("ToggleDetails"));

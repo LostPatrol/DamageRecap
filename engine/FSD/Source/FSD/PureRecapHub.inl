@@ -1,0 +1,249 @@
+// Optional Mod Hub integration. No interface type is referenced by the standalone HUD or its two entry points.
+
+// Only these assets implement the optional interfaces.
+const TCHAR* const HubActorPath = TEXT("/Game/DownedRecapPak/BP_RecapHub");
+const TCHAR* const MissionPath = TEXT("/Game/DownedRecapPak/WBP_MissionPage");
+const TCHAR* const OptionsPath = TEXT("/Game/DownedRecapPak/WBP_OptionsPage");
+
+// Transfer a widget without rebuilding its controls, delegates or data model.
+void MoveInto(FRecapGraph& G, Pin* Item, Pin* Dock)
+{
+    G.Call(UWidget::StaticClass(), TEXT("RemoveFromParent"), {}, Item);
+    G.Call(UContentWidget::StaticClass(), TEXT("SetContent"), {{TEXT("Content"), Item}}, Dock);
+}
+
+// A page borrows controls only while it is open. Keep the timeline under its original mouse-event parent.
+void EmbedReview(UBlueprint* BP)
+{
+    for (bool Review : {true,false})
+    {
+        auto Open = RecapFunction(BP, Review ? TEXT("EmbedArchive") : TEXT("EmbedOptions"),
+            {{TEXT("Dock"), RecapType(K2::PC_Object, USizeBox::StaticClass())}});
+        auto Close = RecapFunction(BP, Review ? TEXT("DetachArchive") : TEXT("DetachOptions"));
+        Open.If(Open.Get(TEXT("HubActive")), [&] { Open.Return(); });
+        Open.Set(TEXT("HubActive"), TEXT("true"));
+        Open.Set(TEXT("HubReview"), Review ? TEXT("true") : TEXT("false"));
+        Open.Local(TEXT("RefreshTab"));
+        Open.Set(TEXT("Chinese"), UsesChinese(Open));
+        auto* Dock = RecapInput(Open, TEXT("Dock"));
+        auto* Matching = Close.Calc(TEXT("EqualEqual_BoolBool"), Close.Get(TEXT("HubReview")), Review ? TEXT("true") : TEXT("false"));
+        Close.If(Not(Close, Close.Calc(TEXT("BooleanAND"), Close.Get(TEXT("HubActive")), Matching)), [&] { Close.Return(); });
+        if (Review)
+        {
+            HideReview(Open);
+            MoveInto(Open, Open.Self(), Dock);
+            MoveInto(Open, Open.Get(TEXT("FaceBox")), Open.Get(TEXT("PageFace")));
+            MoveInto(Open, Open.Get(TEXT("Pools")), Open.Get(TEXT("PagePools")));
+            MoveInto(Open, Open.Get(TEXT("Timeline")), Open.Get(TEXT("PageTrack")));
+            MoveInto(Open, Open.Get(TEXT("DetailBody")), Open.Get(TEXT("PageRows")));
+            // Settings already has a dedicated page. Center the six review actions in the freed space.
+            Visible(Open, TEXT("SettingsAction"), false);
+            Visible(Close, TEXT("SettingsAction"), true, true);
+            for (auto* G : {&Open, &Close})
+            {
+                auto* Position = G->Value(Math::StaticClass(), TEXT("MakeVector2D"), {{TEXT("X"), G == &Open ? TEXT("26") : TEXT("0")}});
+                G->Call(UWidget::StaticClass(), TEXT("SetRenderTranslation"), {{TEXT("Translation"), Position}}, G->Get(TEXT("ActionRail")));
+            }
+            Visible(Open, TEXT("Spread"), true, true);
+            Open.Set(TEXT("Browsing"), TEXT("true"));
+            Open.Set(TEXT("Expanded"), TEXT("true"));
+            Open.Set(TEXT("TimelineOpen"), TEXT("true"));
+            StartReview(Open);
+            HideReview(Close);
+            Visible(Close, TEXT("Spread"), false);
+            Close.Call(UWidget::StaticClass(), TEXT("RemoveFromParent"), {}, Close.Self());
+            MoveInto(Close, Close.Get(TEXT("Pools")), Close.Get(TEXT("PoolDock")));
+            for (auto* Key : {TEXT("FaceBox"), TEXT("Timeline"), TEXT("DetailBody"), TEXT("BottomTrim")})
+            {
+                Close.Call(UWidget::StaticClass(), TEXT("RemoveFromParent"), {}, Close.Get(Key));
+                Close.Call(UVerticalBox::StaticClass(), TEXT("AddChildToVerticalBox"), {{TEXT("Content"), Close.Get(Key)}}, Close.Get(TEXT("PanelBody")));
+            }
+        }
+        else
+        {
+            Open.Set(TEXT("Playing"), TEXT("false"));
+            Open.Set(TEXT("DragHud"), TEXT("false"));
+            Open.Local(TEXT("PositionPanel"));
+            Open.Local(TEXT("KeyLabels"));
+            MoveInto(Open, Open.Get(TEXT("Preferences")), Dock);
+            Visible(Open, TEXT("Preferences"), true, true);
+            Visible(Open, TEXT("RecapPanel"), false);
+            MoveInto(Close, Close.Get(TEXT("Preferences")), Close.Get(TEXT("SettingsDock")));
+            Visible(Close, TEXT("Preferences"), false);
+            Close.Set(TEXT("ShowPrefs"), TEXT("false"));
+        }
+        Close.Set(TEXT("HubActive"), TEXT("false"));
+        Close.Set(TEXT("HubReview"), TEXT("false"));
+        Close.Local(TEXT("RefreshTab"));
+        if (!Review) Close.If(Close.Calc(TEXT("BooleanOR"), Close.Get(TEXT("Displayed")), Close.Get(TEXT("Browsing"))), [&] { Close.Local(TEXT("RenderRecap")); });
+    }
+}
+
+// Obtain the editor's copy of a public interface without packaging it.
+UClass* HubInterface(const TCHAR* Name)
+{
+    auto* Class = LoadClass<UInterface>(nullptr, *FString::Printf(TEXT("/Game/_ModHub/%s.%s_C"), Name, Name));
+    check(Class);
+    return Class;
+}
+
+// Locate the result node created when implementing an interface.
+UK2Node_FunctionResult* HubResult(UBlueprint* BP, const TCHAR* Name)
+{
+    for (const auto& Interface : BP->ImplementedInterfaces)
+        for (auto* Graph : Interface.Graphs)
+            if (Graph->GetFName() == FName(Name))
+            {
+                TArray<UK2Node_FunctionResult*> Results;
+                Graph->GetNodesOfClass(Results);
+                return Results[0];
+            }
+    checkNoEntry();
+    return nullptr;
+}
+
+// The Hub owns the tab label and mouse focus. Scale to the page itself, not the game viewport.
+UClass* MakeHubPage(UClass* Widget, bool Review)
+{
+    const TCHAR* Path = Review ? MissionPath : OptionsPath;
+    auto* BP = CastChecked<UWidgetBlueprint>(FKismetEditorUtilities::CreateBlueprint(UUserWidget::StaticClass(),
+        CreatePackage(Path), FName(*FPackageName::GetLongPackageAssetName(Path)), BPTYPE_Normal,
+        UWidgetBlueprint::StaticClass(), UWidgetBlueprintGeneratedClass::StaticClass()));
+    auto* Interface = HubInterface(TEXT("IHubPageWidget"));
+    check(FBlueprintEditorUtils::ImplementNewInterface(BP, Interface->GetFName()));
+    check(FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("SourceView"), RecapType(K2::PC_Object, Widget)));
+    GetDefault<K2>()->TrySetDefaultText(*Port(HubResult(BP, TEXT("GetPageInfo")), TEXT("PageName")),
+        FText::FromString(Review ? TEXT("Last Mission") : TEXT("Settings")));
+    Port(HubResult(BP, TEXT("GetContainerMode")), TEXT("bStretchToContainer"))->DefaultValue = TEXT("true");
+    auto* Tree = BP->WidgetTree;
+    auto* Dock = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PageDock"));
+    Dock->bIsVariable = true;
+    Tree->RootWidget = Dock;
+    if (!Review)
+    {
+        auto* Scale = Tree->ConstructWidget<UScaleBox>();
+        Tree->RootWidget = Scale;
+        Scale->SetStretch(EStretch::ScaleToFit);
+        auto* Wrap = Tree->ConstructWidget<USizeBox>();
+        Wrap->SetWidthOverride(570);
+        Wrap->SetHeightOverride(300);
+        auto* Layout = CastChecked<UScaleBoxSlot>(Scale->AddChild(Wrap));
+        Layout->SetHorizontalAlignment(HAlign_Center);
+        Layout->SetVerticalAlignment(VAlign_Center);
+        auto* Canvas = Tree->ConstructWidget<UCanvasPanel>();
+        Wrap->SetContent(Canvas);
+        Paint(Tree, Canvas, 57, 63, 456, 45, Accent);
+        AddLabel(Tree, Canvas, TEXT("SettingsTitle"), 76, 63, 416, 45, 17, Black, TEXT(""), HAlign_Left, 60, true);
+        Place(Canvas, Dock, 57, 108, 456, 120);
+        AddLabel(Tree, Canvas, TEXT("SettingsHelp"), 57, 236, 456, 30, 12, Soft, TEXT(""), HAlign_Center);
+    }
+    CompileRecap(BP);
+    auto Open = Override(BP, Interface, TEXT("HubPageOpened"));
+    Open.If(Open.Valid(Open.Get(TEXT("SourceView"))), [&] {
+        if (!Review)
+        {
+            auto* Zh = UsesChinese(Open);
+            Label(Open, TEXT("SettingsTitle"), PickText(Open, Zh, TEXT("承伤复盘    /    界面与操作"), TEXT("DAMAGE RECAP    /    HUD & CONTROLS")));
+            Label(Open, TEXT("SettingsHelp"), PickText(Open, Zh, TEXT("自动模式仅在 Mod Hub 可查看上局时隐藏入口。"), TEXT("Auto hides the tab when Last Mission is available in Mod Hub.")));
+        }
+        Open.Call(Widget, Review ? TEXT("EmbedArchive") : TEXT("EmbedOptions"), {{TEXT("Dock"), Open.Get(TEXT("PageDock"))}}, Open.Get(TEXT("SourceView")));
+    });
+    for (bool Destroy : {false,true})
+    {
+        auto Close = Override(BP, Destroy ? UUserWidget::StaticClass() : Interface, Destroy ? TEXT("Destruct") : TEXT("HubPageClosed"));
+        Close.If(Close.Valid(Close.Get(TEXT("SourceView"))), [&] {
+            Close.Call(Widget, Review ? TEXT("DetachArchive") : TEXT("DetachOptions"), {}, Close.Get(TEXT("SourceView")));
+        });
+    }
+    CompileRecap(BP);
+    SaveBlueprint(BP, Path);
+    return BP->GeneratedClass;
+}
+
+// Load by string to keep the interface-dependent packages out of the two loader import tables.
+Pin* LoadHubActor(FRecapGraph& G, const TCHAR* Path)
+{
+    auto* SoftPath = G.Value(System::StaticClass(), TEXT("MakeSoftClassPath"), {{TEXT("PathString"), Path}});
+    auto* Ref = G.Value(System::StaticClass(), TEXT("Conv_SoftClassPathToSoftClassRef"), {{TEXT("SoftClassPath"), SoftPath}});
+    auto* Loaded = G.Value(System::StaticClass(), TEXT("LoadClassAsset_Blocking"), {{TEXT("AssetClass"), Ref}});
+    auto* Class = G.Add<UK2Node_ClassDynamicCast>();
+    Class->TargetType = AActor::StaticClass();
+    Class->SetPurity(true);
+    Class->AllocateDefaultPins();
+    Link(Loaded, Class->GetCastSourcePin());
+    return Class->GetCastResultPin();
+}
+
+// Only a running framework can create the local registrar. No network registration is involved.
+void HubDiscovery(UBlueprint* BP)
+{
+    auto G = RecapFunction(BP, TEXT("FindRecapHub"));
+    auto* Class = G.Get(TEXT("HubClass"));
+    auto* Hub = G.Value(Gameplay::StaticClass(), TEXT("GetActorOfClass"), {{TEXT("ActorClass"), Class}});
+    G.If(Not(G, G.Valid(Hub)), [&] { G.Return(); });
+    G.If(Not(G, G.Valid(G.Get(TEXT("RecapView")))), [&] { G.Return(); });
+    G.Call(System::StaticClass(), TEXT("K2_ClearTimer"), {{TEXT("Object"), G.Self()}, {TEXT("FunctionName"), TEXT("FindRecapHub")}});
+    auto* Type = LoadHubActor(G, TEXT("/Game/DownedRecapPak/BP_RecapHub.BP_RecapHub_C"));
+    G.If(Not(G, G.Value(System::StaticClass(), TEXT("IsValidClass"), {{TEXT("Class"), Type}})), [&] { G.Return(); });
+    auto* Transform = G.Value(Math::StaticClass(), TEXT("MakeTransform"));
+    auto* Spawn = G.Value(Gameplay::StaticClass(), TEXT("BeginDeferredActorSpawnFromClass"),
+        {{TEXT("ActorClass"), Type}, {TEXT("SpawnTransform"), Transform}, {TEXT("CollisionHandlingOverride"), TEXT("AlwaysSpawn")}, {TEXT("Owner"), G.Self()}});
+    G.If(G.Valid(Spawn), [&] {
+        G.Call(Gameplay::StaticClass(), TEXT("FinishSpawningActor"), {{TEXT("Actor"), Spawn}, {TEXT("SpawnTransform"), Transform}});
+        for (bool Refresh : {false,true})
+            G.Call(System::StaticClass(), TEXT("K2_SetTimer"), {{TEXT("Object"), Hub}, {TEXT("FunctionName"), Refresh ? TEXT("RefreshPages") : TEXT("SearchForMods")},
+                {TEXT("Time"), Refresh ? TEXT(".15") : TEXT(".05")}});
+    });
+}
+
+// Return the same pages to each Hub refresh. Only the rig with a valid archive offers Last Mission.
+void MakeRegistrar(UClass* Widget, UClass* Cave, UClass* Rig)
+{
+    auto* Review = MakeHubPage(Widget, true);
+    auto* Options = MakeHubPage(Widget, false);
+    auto* BP = FKismetEditorUtilities::CreateBlueprint(AActor::StaticClass(), CreatePackage(HubActorPath),
+        TEXT("BP_RecapHub"), BPTYPE_Normal, UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass());
+    check(FBlueprintEditorUtils::ImplementNewInterface(BP, HubInterface(TEXT("IHubMod"))->GetFName()));
+    auto* Result = HubResult(BP, TEXT("GetModPages"));
+    auto* List = Port(Result, TEXT("HubPages"));
+    check(FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("PageCache"), List->PinType));
+    check(FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("LocalView"), RecapType(K2::PC_Object, Widget)));
+    auto* Info = HubResult(BP, TEXT("GetModInfo"));
+    GetDefault<K2>()->TrySetDefaultText(*Port(Info, TEXT("ModName")), FText::FromString(TEXT("Damage Recap")));
+    GetDefault<K2>()->TrySetDefaultText(*Port(Info, TEXT("ModAuthor")), FText::FromString(TEXT("LostPatrol")));
+    FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+    // Hub 1.2.5 queries pages lazily. Build the cache on registration so Auto needs no first click.
+    auto G = Override(BP, AActor::StaticClass(), TEXT("ReceiveBeginPlay"));
+    auto* Owner = G.Value(AActor::StaticClass(), TEXT("GetOwner"), {}, G.Self());
+    G.If(G.Calc(TEXT("EqualEqual_IntInt"), G.Length(TEXT("PageCache")), TEXT("0")), [&] {
+        for (auto* Loader : {Cave, Rig})
+        {
+            auto* Local = G.Cast(Owner, Loader);
+            G.If(G.Valid(Local), [&] { G.Set(TEXT("LocalView"), G.Get(TEXT("RecapView"), Local, Loader)); });
+        }
+        auto* View = G.Get(TEXT("LocalView"));
+        G.If(G.Valid(View), [&] {
+            const auto Page = [&](UClass* Class) {
+                auto* Create = G.Call(UWidgetBlueprintLibrary::StaticClass(), TEXT("Create"),
+                    {{TEXT("OwningPlayer"), G.Value(Gameplay::StaticClass(), TEXT("GetPlayerController"))}});
+                Port(Create, TEXT("WidgetType"))->DefaultObject = Class;
+                auto* Item = G.Cast(Port(Create, TEXT("ReturnValue")), Class);
+                G.If(G.Valid(Item), [&] {
+                    G.Set(TEXT("SourceView"), View, Item, Class);
+                    Append(G, TEXT("PageCache"), Item);
+                    if (Class == Review)
+                    {
+                        G.Set(TEXT("HubReady"), TEXT("true"), View, Widget);
+                        G.Call(Widget, TEXT("RefreshTab"), {}, View);
+                    }
+                });
+            };
+            G.If(G.Get(TEXT("Archived"), View, Widget), [&] { Page(Review); });
+            Page(Options);
+        });
+    });
+    FRecapGraph Read{BP, Result->GetGraph(), nullptr, {}};
+    Link(Read.Get(TEXT("PageCache")), List);
+    CompileRecap(BP);
+    SaveBlueprint(BP, HubActorPath);
+}

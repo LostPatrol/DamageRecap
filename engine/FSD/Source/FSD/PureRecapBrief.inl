@@ -51,7 +51,7 @@ void MakeBrief(UWidgetTree* Tree, UCanvasPanel* Face)
     AddLabel(Tree, Face, TEXT("BriefHit"), 49, 200, 113, 38, 13, Accent, TEXT(""), HAlign_Left, 45, true);
     MakeBriefHit(Tree, Face);
     Button(Tree, Face, TEXT("BriefDetails"), 0, 238, PanelWidth, 36);
-    AddLabel(Tree, Face, TEXT("BriefKey"), 19, 245, 32, 24, 12, Ink, TEXT("F7"), HAlign_Center, 0, true);
+    AddLabel(Tree, Face, TEXT("BriefKey"), 19, 245, 32, 24, 12, Ink, TEXT(""), HAlign_Center, 0, true);
     AddLabel(Tree, Face, TEXT("BriefAction"), 62, 239, 164, 36, 13, Soft, TEXT(""), HAlign_Left, 45, true);
     AddLabel(Tree, Face, TEXT("BriefHint"), 246, 239, 163, 36, 12, Soft, TEXT(""), HAlign_Right, 30);
 }

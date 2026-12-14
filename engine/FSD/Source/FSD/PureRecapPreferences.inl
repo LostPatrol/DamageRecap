@@ -5,7 +5,68 @@ const TCHAR* const PrefPath = TEXT("/Game/DownedRecapPak/BP_RecapSettings");
 // A dedicated slot contains no gameplay records or profile references.
 const TCHAR* const PrefSlot = TEXT("LostPatrol_DownedRecap_HUD_1");
 // Copy only durable user choices, never transient input state.
-const TCHAR* const PrefFields[] = {TEXT("OffsetX"), TEXT("OffsetY"), TEXT("ScaleMode"), TEXT("FadeMode"), TEXT("HighContrast")};
+const TCHAR* const PrefFields[] = {TEXT("OffsetX"), TEXT("OffsetY"), TEXT("ScaleMode"), TEXT("FadeMode"),
+    TEXT("HighContrast"), TEXT("RigMode"), TEXT("HotKey"), TEXT("InteractKey")};
+
+// Compare physical keys independently of the user's display language.
+Pin* SameKey(FRecapGraph& G, Pin* Key, FRecapArg Other)
+{
+    return G.Value(UKismetInputLibrary::StaticClass(), TEXT("EqualEqual_KeyKey"), {{TEXT("A"), Key}, {TEXT("B"), Other}});
+}
+
+// A key selector must not consume gameplay actions while refreshing from disk.
+Pin* SelectingKey(FRecapGraph& G, Pin* View = nullptr, UClass* Class = nullptr)
+{
+    const auto Picking = [&](const TCHAR* Name) {
+        return G.Value(UInputKeySelector::StaticClass(), TEXT("GetIsSelectingKey"), {}, G.Get(Name, View, Class));
+    };
+    return G.Calc(TEXT("BooleanOR"), Picking(TEXT("OpenPicker")), Picking(TEXT("HoldPicker")));
+}
+
+// Keep the key hints and the two editable controls in sync on every surface.
+void KeyLabels(UBlueprint* BP)
+{
+    auto G = RecapFunction(BP, TEXT("KeyLabels"));
+    G.Set(TEXT("UpdatingKeys"), TEXT("true"));
+    for (bool Hold : {false, true})
+    {
+        auto* Picker = G.Get(Hold ? TEXT("HoldPicker") : TEXT("OpenPicker"));
+        auto* Key = G.Get(Hold ? TEXT("InteractKey") : TEXT("HotKey"));
+        auto* Name = G.Value(UKismetInputLibrary::StaticClass(), TEXT("Key_GetDisplayName"), {{TEXT("Key"), Key}});
+        auto* Caption = G.Value(Text::StaticClass(), TEXT("Conv_TextToString"), {{TEXT("InText"), Name}});
+        if (Hold) Label(G, TEXT("DetailHint"), Join(G, LocalText(G, TEXT("HOLD "), TEXT("按住 ")), Caption));
+        else for (auto* Field : {TEXT("Keycap"), TEXT("BriefKey"), TEXT("ArchiveKey")}) Label(G, Field, Caption);
+        auto* Chord = G.Add<UK2Node_MakeStruct>();
+        Chord->StructType = FInputChord::StaticStruct();
+        Chord->AllocateDefaultPins();
+        Link(Key, Port(Chord, TEXT("Key")));
+        G.Call(UInputKeySelector::StaticClass(), TEXT("SetSelectedKey"), {{TEXT("InSelectedKey"), Port(Chord, TEXT("InputChord"))}}, Picker);
+        auto* Prompt = G.Value(Text::StaticClass(), TEXT("Conv_StringToText"),
+            {{TEXT("InString"), LocalText(G, TEXT("Press key"), TEXT("按下按键"))}});
+        G.Call(UInputKeySelector::StaticClass(), TEXT("SetKeySelectionText"), {{TEXT("InKeySelectionText"), Prompt}}, Picker);
+    }
+    G.Set(TEXT("UpdatingKeys"), TEXT("false"));
+    Label(G, TEXT("OpenTitle"), LocalText(G, TEXT("Recap"), TEXT("复盘开关")));
+    Label(G, TEXT("HoldTitle"), LocalText(G, TEXT("Hold"), TEXT("按住交互")));
+    Label(G, TEXT("ResetKeysText"), LocalText(G, TEXT("Reset keys"), TEXT("重置按键")));
+    auto* Auto = G.Calc(TEXT("EqualEqual_IntInt"), G.Get(TEXT("RigMode")), TEXT("0"));
+    auto* Always = G.Calc(TEXT("EqualEqual_IntInt"), G.Get(TEXT("RigMode")), TEXT("1"));
+    auto* Mode = PickText(G, Auto, LocalText(G, TEXT("Auto"), TEXT("自动")),
+        PickText(G, Always, LocalText(G, TEXT("Always"), TEXT("始终显示")), LocalText(G, TEXT("Hidden"), TEXT("始终隐藏"))));
+    Label(G, TEXT("RigChoiceText"), Join(G, LocalText(G, TEXT("Space Rig tab  /  "), TEXT("空间站入口  /  ")), Mode));
+}
+
+// Auto hides the shortcut only after a live Hub registrar has created the archive page.
+void RefreshTab(UBlueprint* BP)
+{
+    auto G = RecapFunction(BP, TEXT("RefreshTab"));
+    auto* Auto = G.Calc(TEXT("EqualEqual_IntInt"), G.Get(TEXT("RigMode")), TEXT("0"));
+    auto* Always = G.Calc(TEXT("EqualEqual_IntInt"), G.Get(TEXT("RigMode")), TEXT("1"));
+    auto* Enabled = G.Calc(TEXT("BooleanOR"), Always, G.Calc(TEXT("BooleanAND"), Auto, Not(G, G.Get(TEXT("HubReady")))));
+    auto* Idle = Not(G, G.Calc(TEXT("BooleanOR"), G.Get(TEXT("Browsing")), G.Get(TEXT("HubActive"))));
+    G.Set(TEXT("RigButton"), G.Calc(TEXT("BooleanAND"), G.Get(TEXT("Archived")), G.Calc(TEXT("BooleanAND"), Enabled, Idle)));
+    G.If(G.Get(TEXT("RigButton")), [&] { Visible(G, TEXT("ArchiveTab"), true, true); }, [&] { Visible(G, TEXT("ArchiveTab"), false); });
+}
 
 // Cook the standalone preferences type with the HUD.
 UClass* MakePrefs()
@@ -16,7 +77,12 @@ UClass* MakePrefs()
     {
         FString Name(Key);
         auto Type = Name.StartsWith(TEXT("Offset")) ? K2::PC_Float : Name.EndsWith(TEXT("Mode")) ? K2::PC_Int : K2::PC_Boolean;
-        check(FBlueprintEditorUtils::AddMemberVariable(Data, Key, RecapType(Type)));
+        if (Name.EndsWith(TEXT("Key")))
+        {
+            check(FBlueprintEditorUtils::AddMemberVariable(Data, Key, RecapType(K2::PC_Struct, FKey::StaticStruct()),
+                Name == TEXT("HotKey") ? OpenKey : CursorKey));
+        }
+        else check(FBlueprintEditorUtils::AddMemberVariable(Data, Key, RecapType(Type)));
     }
     CompileRecap(Data);
     SaveBlueprint(Data, PrefPath);
@@ -34,6 +100,43 @@ void ReadPrefs(UBlueprint* BP, UClass* Class)
             for (auto* Key : PrefFields) G.Set(Key, G.Get(Key, Data, Class));
         });
     });
+    G.Set(TEXT("Chinese"), UsesChinese(G));
+    G.Local(TEXT("KeyLabels"));
+    G.Local(TEXT("RefreshTab"));
+}
+
+// Reject conflicting keys and retain a reachable shortcut when an edit is cancelled.
+void KeyControls(UBlueprint* BP)
+{
+    for (bool Hold : {false, true})
+    {
+        auto G = RecapFunction(BP, Hold ? TEXT("SetInteractKey") : TEXT("SetHotKey"),
+            {{TEXT("SelectedKey"), RecapType(K2::PC_Struct, FInputChord::StaticStruct())}});
+        G.If(G.Get(TEXT("UpdatingKeys")), [&] { G.Return(); });
+        auto* Split = G.Add<UK2Node_BreakStruct>();
+        Split->StructType = FInputChord::StaticStruct();
+        Split->AllocateDefaultPins();
+        Link(RecapInput(G, TEXT("SelectedKey")), Port(Split, TEXT("InputChord")));
+        auto* Key = Port(Split, TEXT("Key"));
+        auto* Valid = G.Value(UKismetInputLibrary::StaticClass(), TEXT("Key_IsKeyboardKey"), {{TEXT("Key"), Key}});
+        auto* Conflict = SameKey(G, Key, G.Get(Hold ? TEXT("HotKey") : TEXT("InteractKey")));
+        for (auto* Reserved : {TEXT("Escape"), TEXT("LeftCommand"), TEXT("RightCommand")})
+            Conflict = G.Calc(TEXT("BooleanOR"), Conflict, SameKey(G, Key, Reserved));
+        G.If(G.Calc(TEXT("BooleanOR"), Not(G, Valid), Conflict), [&] { G.Local(TEXT("KeyLabels")); G.Return(); });
+        G.Set(Hold ? TEXT("InteractKey") : TEXT("HotKey"), Key);
+        G.Local(TEXT("SavePrefs"));
+        G.Local(TEXT("KeyLabels"));
+    }
+    auto Reset = RecapFunction(BP, TEXT("DefaultKeys"));
+    Reset.Set(TEXT("HotKey"), OpenKey);
+    Reset.Set(TEXT("InteractKey"), CursorKey);
+    Reset.Local(TEXT("KeyLabels"));
+    Reset.Local(TEXT("SavePrefs"));
+    auto Mode = RecapFunction(BP, TEXT("CycleRigMode"));
+    Mode.Set(TEXT("RigMode"), Mode.Calc(TEXT("Percent_IntInt"), Mode.Calc(TEXT("Add_IntInt"), Mode.Get(TEXT("RigMode")), TEXT("1")), TEXT("3")));
+    Mode.Local(TEXT("KeyLabels"));
+    Mode.Local(TEXT("RefreshTab"));
+    Mode.Local(TEXT("SavePrefs"));
 }
 
 // Write only on a deliberate preference change or a completed drag.
@@ -67,15 +170,19 @@ void PositionPanel(UBlueprint* BP)
     auto* Alpha = Choice(TEXT("FadeMode"), TEXT(".85"), TEXT(".70"));
     auto* Left = G.Calc(TEXT("Add_FloatFloat"), G.Calc(TEXT("Multiply_FloatFloat"), Zoom, TEXT("456")), TEXT("48"));
     auto* Anchor = G.Calc(TEXT("Multiply_FloatFloat"), Height, TEXT(".19"));
-    auto* Floor = G.Calc(TEXT("Subtract_FloatFloat"), Height, G.Calc(TEXT("Multiply_FloatFloat"), Zoom, TEXT("852")));
+    auto* Extent = PickNumber(G, G.Get(TEXT("ShowPrefs")), TEXT("932"), TEXT("852"));
+    auto* Floor = G.Calc(TEXT("Subtract_FloatFloat"), Height, G.Calc(TEXT("Multiply_FloatFloat"), Zoom, Extent));
     const auto Limit = [&](const TCHAR* Key, Pin* Min, FRecapArg Max) {
         G.Set(Key, G.Value(Math::StaticClass(), TEXT("FClamp"), {{TEXT("Value"), G.Get(Key)}, {TEXT("Min"), Min}, {TEXT("Max"), Max}}));
     };
     Limit(TEXT("OffsetX"), G.Calc(TEXT("Subtract_FloatFloat"), Left, Width), TEXT("0"));
-    Limit(TEXT("OffsetY"), G.Calc(TEXT("Subtract_FloatFloat"), TEXT("12"), Anchor), G.Calc(TEXT("Subtract_FloatFloat"), Floor, Anchor));
+    // Temporarily lift the longer options tray without changing the player's saved anchor.
+    auto* Top = G.Calc(TEXT("Subtract_FloatFloat"), TEXT("12"), Anchor);
+    auto* Bottom = G.Calc(TEXT("Subtract_FloatFloat"), Floor, Anchor);
+    auto* Y = G.Value(Math::StaticClass(), TEXT("FClamp"), {{TEXT("Value"), G.Get(TEXT("OffsetY"))}, {TEXT("Min"), Top}, {TEXT("Max"), Bottom}});
     auto* Panel = G.Get(TEXT("RecapPanel"));
     auto* Scale = G.Value(Math::StaticClass(), TEXT("MakeVector2D"), {{TEXT("X"), Zoom}, {TEXT("Y"), Zoom}});
-    auto* Pos = G.Value(Math::StaticClass(), TEXT("MakeVector2D"), {{TEXT("X"), G.Get(TEXT("OffsetX"))}, {TEXT("Y"), G.Get(TEXT("OffsetY"))}});
+    auto* Pos = G.Value(Math::StaticClass(), TEXT("MakeVector2D"), {{TEXT("X"), G.Get(TEXT("OffsetX"))}, {TEXT("Y"), Y}});
     G.Call(UWidget::StaticClass(), TEXT("SetRenderScale"), {{TEXT("Scale"), Scale}}, Panel);
     G.Call(UWidget::StaticClass(), TEXT("SetRenderTranslation"), {{TEXT("Translation"), Pos}}, Panel);
     G.Call(UWidget::StaticClass(), TEXT("SetRenderOpacity"), {{TEXT("InOpacity"), Alpha}}, Panel);
@@ -85,7 +192,7 @@ void PositionPanel(UBlueprint* BP)
     Label(G, TEXT("ToneHudText"), PickText(G, G.Get(TEXT("HighContrast")),
         LocalText(G, TEXT("Contrast"), TEXT("高对比")), LocalText(G, TEXT("Classic"), TEXT("标准配色"))));
     Label(G, TEXT("DockHudText"), LocalText(G, TEXT("Dock"), TEXT("停靠")));
-    Label(G, TEXT("MoveHudText"), LocalText(G, TEXT("Move"), TEXT("拖动")));
+    Label(G, TEXT("MoveHudText"), PickText(G, G.Get(TEXT("HubActive")), LocalText(G, TEXT("Home"), TEXT("归位")), LocalText(G, TEXT("Move"), TEXT("拖动"))));
 }
 
 // Measure in viewport units so pointer movement remains independent of panel scale.
@@ -106,11 +213,19 @@ void DragOffset(FRecapGraph& G, bool Begin)
 void PreferenceControls(UBlueprint* BP)
 {
     auto Toggle = RecapFunction(BP, TEXT("TogglePrefs"));
+    Toggle.If(Toggle.Get(TEXT("HubReview")), [&] { Toggle.Return(); });
     Toggle.If(Not(Toggle, AltHeld(Toggle)), [&] { Toggle.Return(); });
     Toggle.Set(TEXT("ShowPrefs"), Not(Toggle, Toggle.Get(TEXT("ShowPrefs"))));
     Toggle.Local(TEXT("RenderRecap"));
     auto Begin = RecapFunction(BP, TEXT("GrabPanel"));
     Begin.If(Not(Begin, AltHeld(Begin)), [&] { Begin.Return(); });
+    Begin.If(Begin.Get(TEXT("HubActive")), [&] {
+        Begin.Set(TEXT("OffsetX"), TEXT("0"));
+        Begin.Set(TEXT("OffsetY"), TEXT("0"));
+        Begin.Local(TEXT("PositionPanel"));
+        Begin.Local(TEXT("SavePrefs"));
+        Begin.Return();
+    });
     DragOffset(Begin, true);
     Begin.Set(TEXT("DragHud"), TEXT("true"));
     auto End = RecapFunction(BP, TEXT("DropPanel"));
@@ -143,7 +258,7 @@ void PreferenceControls(UBlueprint* BP)
             auto* Next = G.Calc(TEXT("Add_IntInt"), G.Get(Field), TEXT("1"));
             G.Set(Field, G.Calc(TEXT("Percent_IntInt"), Next, TEXT("3")));
         }
-        G.Local(TEXT("RenderRecap"));
+        G.If(G.Get(TEXT("HubActive")), [&] { G.Local(TEXT("PositionPanel")); }, [&] { G.Local(TEXT("RenderRecap")); });
         G.Local(TEXT("SavePrefs"));
     }
 }

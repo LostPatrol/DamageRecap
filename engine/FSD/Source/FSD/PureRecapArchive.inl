@@ -63,5 +63,5 @@ void RestoreMission(UBlueprint* BP, UClass* Class)
     G.Set(TEXT("Archived"), TEXT("true"));
     G.Set(TEXT("Chinese"), UsesChinese(G));
     Label(G, TEXT("ArchiveLabel"), LocalText(G, TEXT("LAST MISSION"), TEXT("上局复盘")));
-    Visible(G, TEXT("ArchiveTab"), true, true);
+    G.Local(TEXT("RefreshTab"));
 }

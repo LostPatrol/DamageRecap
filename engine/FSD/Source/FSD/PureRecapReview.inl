@@ -1,13 +1,13 @@
 // Expanded-only review controls and in-mission navigation.
 
 // Keep the small control strip outside the compact artwork.
-void ReviewButton(UWidgetTree* Tree, UCanvasPanel* Area, const TCHAR* Key, float X, float Width, const TCHAR* Title)
+void ReviewButton(UWidgetTree* Tree, UCanvasPanel* Area, const TCHAR* Key, float X, float Width, const TCHAR* Title, float Y = 0)
 {
     // Inset the paint only. The original 36-point click targets stay contiguous with their labels.
     const float Padding = 5;
-    Paint(Tree, Area, X + 1, 2, Width - 2, 32, FLinearColor(.055f, .05f, .042f));
-    Button(Tree, Area, Key, X, 0, Width, 36);
-    AddLabel(Tree, Area, *FString(Key).Append(TEXT("Text")), X + Padding, 0, Width - 2 * Padding,
+    Paint(Tree, Area, X + 1, Y + 2, Width - 2, 32, FLinearColor(.055f, .05f, .042f));
+    Button(Tree, Area, Key, X, Y, Width, 36);
+    AddLabel(Tree, Area, *FString(Key).Append(TEXT("Text")), X + Padding, Y, Width - 2 * Padding,
         36, 12, Accent, Title, HAlign_Center, 0, true);
 }
 
@@ -17,20 +17,50 @@ void MakeReview(UWidgetTree* Tree, UVerticalBox* Details)
     auto* Info = Foldout(Tree, Details, NAME_None, 34);
     Paint(Tree, Info, 19, 0, 418, 1, FLinearColor(.09f, .085f, .07f));
     AddLabel(Tree, Info, TEXT("Readout"), 20, 0, 416, 33, 14, Ink, TEXT(""), HAlign_Center);
-    auto* Actions = Foldout(Tree, Details, NAME_None, 40);
+    auto* Row = Foldout(Tree, Details, NAME_None, 40);
+    const auto Group = [&](const TCHAR* Name, float X, float Width) {
+        auto* Area = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), Name);
+        Area->bIsVariable = true;
+        Area->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+        Place(Row, Area, X, 0, Width, 40);
+        return Area;
+    };
+    auto* Actions = Group(TEXT("ActionRail"), 0, 385);
     ReviewButton(Tree, Actions, TEXT("LifeButton"), 18, 57, TEXT(""));
     ReviewButton(Tree, Actions, TEXT("AutoButton"), 79, 60, TEXT(""));
     ReviewButton(Tree, Actions, TEXT("ChartButton"), 143, 76, TEXT(""));
     ReviewButton(Tree, Actions, TEXT("PeakButton"), 223, 54, TEXT(""));
     ReviewButton(Tree, Actions, TEXT("PlayButton"), 281, 56, TEXT(""));
     ReviewButton(Tree, Actions, TEXT("RateButton"), 341, 44, TEXT(""));
-    ReviewButton(Tree, Actions, TEXT("HudButton"), 389, 49, TEXT(""));
-    auto* Prefs = Foldout(Tree, Details, TEXT("Preferences"), 40);
+    ReviewButton(Tree, Group(TEXT("SettingsAction"), 389, 49), TEXT("HudButton"), 0, 49, TEXT(""));
+    auto* Dock = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("SettingsDock"));
+    Dock->bIsVariable = true;
+    Details->AddChildToVerticalBox(Dock);
+    auto* Holder = Tree->ConstructWidget<UVerticalBox>();
+    Dock->SetContent(Holder);
+    auto* Prefs = Foldout(Tree, Holder, TEXT("Preferences"), 120);
     ReviewButton(Tree, Prefs, TEXT("MoveHud"), 18, 68, TEXT(""));
     ReviewButton(Tree, Prefs, TEXT("DockHud"), 90, 67, TEXT(""));
     ReviewButton(Tree, Prefs, TEXT("ScaleHud"), 161, 83, TEXT(""));
     ReviewButton(Tree, Prefs, TEXT("FadeHud"), 248, 82, TEXT(""));
     ReviewButton(Tree, Prefs, TEXT("ToneHud"), 334, 104, TEXT(""));
+    for (bool Hold : {false, true})
+    {
+        const float X = Hold ? 231 : 18;
+        AddLabel(Tree, Prefs, Hold ? TEXT("HoldTitle") : TEXT("OpenTitle"), X + 3, 40, 88, 34, 13, Soft, TEXT(""));
+        auto* Picker = Tree->ConstructWidget<UInputKeySelector>(UInputKeySelector::StaticClass(), Hold ? TEXT("HoldPicker") : TEXT("OpenPicker"));
+        Picker->bIsVariable = true;
+        Picker->SetAllowModifierKeys(false);
+        Picker->SetAllowGamepadKeys(false);
+        Picker->SetEscapeKeys({EKeys::Escape});
+        Picker->TextStyle.Font.Size = 13;
+        Picker->TextStyle.ColorAndOpacity = FSlateColor(Accent);
+        Picker->WidgetStyle.SetNormal(FSlateColorBrush(FLinearColor(.075f,.065f,.05f)))
+            .SetHovered(FSlateColorBrush(FLinearColor(.16f,.12f,.065f)));
+        Place(Prefs, Picker, X + 96, 41, 110, 32);
+    }
+    ReviewButton(Tree, Prefs, TEXT("RigChoice"), 18, 260, TEXT(""), 79);
+    ReviewButton(Tree, Prefs, TEXT("ResetKeys"), 282, 156, TEXT(""), 79);
 }
 
 // Select the latest or explicitly marked fatal segment. An expiration with no loss has no AUTO range.
@@ -74,7 +104,7 @@ void RecapSummary(UBlueprint* BP)
     auto* Latest = G.Calc(TEXT("BooleanAND"), Not(G, G.Get(TEXT("Browsing"))),
         G.Calc(TEXT("EqualEqual_FloatFloat"), G.Get(TEXT("NearAge")), TEXT("0")));
     auto* EndsDown = G.Calc(TEXT("BooleanOR"), Latest, G.Get(TEXT("AtMarker")));
-    G.If(Not(G, EndsDown), [&] { G.Return(LocalText(G, TEXT("Click a row to filter   ·   Alt + hover for values"), TEXT("点击条目筛选   ·   按住 Alt 悬停查看数值"))); });
+    G.If(Not(G, EndsDown), [&] { G.Return(LocalText(G, TEXT("Click a row to filter   ·   Hover for values"), TEXT("点击条目筛选   ·   悬停查看数值"))); });
     G.If(G.Calc(TEXT("Less_IntInt"), G.Get(TEXT("MarkIndex")), TEXT("0")), [&] { G.Return(TEXT("")); });
     auto* When = PickNumber(G, G.Get(TEXT("AtMarker")), G.At(TEXT("DownTimes"), G.Get(TEXT("MarkIndex"))), ReviewTime(G));
     auto* Duration = G.Calc(TEXT("Subtract_FloatFloat"), G.Get(TEXT("FarAge")), G.Get(TEXT("NearAge")));

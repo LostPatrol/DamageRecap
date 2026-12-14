@@ -19,6 +19,10 @@
 | **Vitals** / **Play** | See health and shields or replay the selected data at 0.5×, 1× or 2×. | 查看血盾曲线，或以 0.5×、1×、2× 回放所选数据。 |
 | **Last Mission** | Back on the rig, press F7 to review your last mission until the next cave loads. | 回到太空站后按 F7 查看「上局复盘」，进入下一次任务时清除。 |
 
+In **1.2**, open **HUD** in the expanded view to change either default key or reset both. The Space Rig tab can be **Auto**, **Always** or **Hidden**. Auto hides it when the optional **Mod Hub → Damage Recap → Last Mission** page is available. This page opens the full timeline and accepts mouse input directly. Your shortcut still works when the tab is hidden.
+
+**1.2 版**可在详情的「设置」里修改复盘键和按住交互键，也可以重置按键。空间站入口可选「自动」「始终显示」「始终隐藏」。自动模式在 **Mod Hub → Damage Recap → Last Mission** 可用时隐藏悬浮入口。该页直接显示整局详情，可直接使用鼠标。隐藏入口后仍能按快捷键复盘。
+
 <img src="docs/range-en.gif" width="44%" alt="Select a time range and switch from sources to damage types"> <img src="docs/range.gif" width="44%" alt="调整时间区间，按来源或类型复盘">
 
 ## Installation / 安装
@@ -72,6 +76,6 @@ Windows · PowerShell 7.4+ · Unreal Engine 4.27.2 · Visual Studio C++。默认
 ./scripts/Build-PurePak.ps1 -Package
 ```
 
-脚本绘制 HUD 素材，在独立的编辑器工程中生成并烘焙蓝图，再用 UnrealPak 校验并输出 `dist/` 下的 ZIP。可用 `-BuildRoot` 指定临时构建目录。
+脚本首次构建时获取并校验 [Mod Hub 编辑器接口](https://github.com/trumank/drg-mods/tree/d6ff9fac56abf15937a01824332aa970232768f6/Content/_ModHub)，在独立工程中生成 HUD 并烘焙蓝图，再用 UnrealPak 校验并输出 `dist/` 下的 ZIP。可用 `-BuildRoot` 指定临时构建目录。接口不随 Pak 分发。
 
 [MIT License](LICENSE) 适用于本项目原创代码和图形。游戏及 Unreal Engine 归各自权利人所有。

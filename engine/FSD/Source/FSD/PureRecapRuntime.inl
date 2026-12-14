@@ -304,16 +304,18 @@ void StartReview(FRecapGraph& G)
         G.Set(TEXT("MissionSpan"), G.Calc(TEXT("Multiply_IntInt"), Pages, History));
     });
     // The first text measurement needs live Slate leaves before the initial render.
-    G.If(Not(G, G.Value(UUserWidget::StaticClass(), TEXT("IsInViewport"), {}, G.Self())), [&] {
+    auto* Standalone = Not(G, G.Get(TEXT("HubReview")));
+    G.If(G.Calc(TEXT("BooleanAND"), Standalone, Not(G, G.Value(UUserWidget::StaticClass(), TEXT("IsInViewport"), {}, G.Self()))), [&] {
         G.Call(UUserWidget::StaticClass(), TEXT("AddToViewport"), {{TEXT("ZOrder"), TEXT("20")}}, G.Self());
     });
     G.Local(TEXT("RenderRecap"));
 }
 
-// F7 toggles details when down, and an independent live snapshot otherwise.
+// A shortcut toggles details when down, and an independent live snapshot otherwise.
 void ToggleDetails(UBlueprint* BP)
 {
     auto G = RecapFunction(BP, TEXT("ToggleDetails"));
+    G.If(G.Calc(TEXT("BooleanOR"), G.Get(TEXT("BlockInput")), G.Get(TEXT("HubActive"))), [&] { G.Return(); });
     G.If(G.Get(TEXT("Displayed")), [&] {
         G.Set(TEXT("Expanded"), Not(G, G.Get(TEXT("Expanded"))));
         G.Set(TEXT("WaveReady"), TEXT("false"));
@@ -332,10 +334,11 @@ void ToggleDetails(UBlueprint* BP)
     });
     G.If(G.Get(TEXT("Browsing")), [&] {
         HideReview(G);
-        G.If(G.Get(TEXT("Archived")), [&] { Visible(G, TEXT("ArchiveTab"), true, true); });
+        G.Local(TEXT("RefreshTab"));
         G.Return();
     });
     G.If(G.Get(TEXT("Archived")), [&] {
+        G.Set(TEXT("RigButton"), TEXT("false"));
         Visible(G, TEXT("ArchiveTab"), false);
     }, [&] {
         G.If(Not(G, G.Valid(G.Get(TEXT("TrackedHealth")))), [&] { G.Return(); });
@@ -395,8 +398,13 @@ void Sample(UBlueprint* BP)
         G.Set(TEXT("Joined"), TEXT("true"));
         G.Set(TEXT("JoinedAt"), G.Now());
     });
-    G.If(Not(G, G.Valid(Owning)), [&] { G.Return(); });
+    G.If(Not(G, G.Valid(Owning)), [&] {
+        G.Set(TEXT("BlockInput"), TEXT("true"));
+        G.Return();
+    });
     auto* Pawn = G.Cast(G.Value(AController::StaticClass(), TEXT("K2_GetPawn"), {}, Owning), APlayerCharacter::StaticClass());
+    // FSD removes the player's pawn when it opens mission results. Do not force game-only input on that transition.
+    G.Set(TEXT("BlockInput"), Not(G, G.Valid(Pawn)));
     // Possession can arrive a sample before the pawn's health component.
     auto* Missing = G.Calc(TEXT("BooleanAND"), G.Valid(Pawn), Not(G, G.Valid(G.Get(TEXT("TrackedHealth")))));
     G.If(G.Calc(TEXT("BooleanOR"), Missing, Not(G, Same(G, Pawn, G.Get(TEXT("TrackedPawn"))))), [&] {

@@ -313,11 +313,12 @@ void RenderTimeline(FRecapGraph& G)
     }, [&] { Visible(G, TEXT("Timeline"), false); });
 }
 
-// Require the normal Alt gesture even if another UI has already exposed a cursor.
+// Mod Hub supplies mouse focus. The standalone view requires the saved gesture.
 Pin* AltHeld(FRecapGraph& G)
 {
     auto* Owner = G.Value(UUserWidget::StaticClass(), TEXT("GetOwningPlayer"), {}, G.Self());
-    return G.Value(APlayerController::StaticClass(), TEXT("IsInputKeyDown"), {{TEXT("Key"), CursorKey}}, Owner);
+    auto* Held = G.Value(APlayerController::StaticClass(), TEXT("IsInputKeyDown"), {{TEXT("Key"), G.Get(TEXT("InteractKey"))}}, Owner);
+    return G.Calc(TEXT("BooleanOR"), G.Get(TEXT("HubActive")), G.Calc(TEXT("BooleanAND"), Held, Not(G, G.Get(TEXT("BlockInput")))));
 }
 
 // Snap times to a half second regardless of scale.
@@ -398,6 +399,7 @@ void TimelineControls(UBlueprint* BP)
     for (bool Time : {true, false})
     {
         auto G = RecapFunction(BP, Time ? TEXT("ToggleTimeline") : TEXT("ToggleMode"));
+        if (Time) G.If(G.Get(TEXT("HubReview")), [&] { G.Return(); });
         auto* Field = Time ? TEXT("TimelineOpen") : TEXT("ByKind");
         G.If(AltHeld(G), [&] {
             G.Set(Field, Not(G, G.Get(Field)));
