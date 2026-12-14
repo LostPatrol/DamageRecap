@@ -235,6 +235,7 @@ void SaveBlueprint(UBlueprint* BP, const TCHAR* Path)
     checkf(UPackage::SavePackage(Package, BP, RF_Public | RF_Standalone, *Filename), TEXT("Could not save %s"), Path);
 }
 
+#include "PureRecapHubCanvas.inl"
 #include "PureRecapPreferences.inl"
 #include "PureRecapArchive.inl"
 #include "PureRecapHub.inl"
@@ -247,6 +248,8 @@ UClass* MakeWidget()
         UWidgetBlueprint::StaticClass(), UWidgetBlueprintGeneratedClass::StaticClass(), TEXT("DownedRecap")));
     auto* Prefs = MakePrefs();
     MakeTree(BP);
+    ScreenClass = MakeHubCanvas(BP->WidgetTree);
+    check(FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("HubScreen"), RecapType(K2::PC_Object, ScreenClass)));
     AddWidgetMembers(BP);
     auto* Archive = MakeArchive(BP);
     CompileRecap(BP);
@@ -308,6 +311,7 @@ UClass* MakeWidget()
     PreferenceControls(BP);
     ReviewControls(BP);
     AutoFight(BP);
+    HubChoices(BP);
     CompileRecap(BP);
     OpenArchive(BP);
     UpdateReview(BP);
@@ -510,8 +514,8 @@ bool WriteRegistry(const FString& InputPath, const FString& OutputPath)
     FAssetRegistryState Registry;
     if (!Input || !Registry.Load(*Input)) return false;
     TSet<FName> Packages{FName(CavePath), FName(RigPath), FName(WidgetPath), FName(PrefPath), FName(ArchivePath)};
-    for (auto* Path : {HubActorPath, MissionPath, OptionsPath}) Packages.Add(FName(Path));
-    for (auto* Suffix : {TEXT("Face"), TEXT("Brief"), TEXT("Arc"), TEXT("BriefArc"), TEXT("Trim"), TEXT("Badges")})
+    for (auto* Path : {HubActorPath, MissionPath, OptionsPath, ScreenPath}) Packages.Add(FName(Path));
+    for (auto* Suffix : {TEXT("Face"), TEXT("Brief"), TEXT("Arc"), TEXT("BriefArc"), TEXT("Trim"), TEXT("Badges"), TEXT("Hub")})
         Packages.Add(FName(*(FString(ArtPath) + Suffix)));
     FAssetRegistrySerializationOptions Options;
     Options.bSerializeAssetRegistry = true;

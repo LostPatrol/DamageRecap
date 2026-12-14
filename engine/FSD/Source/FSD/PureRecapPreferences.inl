@@ -44,6 +44,11 @@ void KeyLabels(UBlueprint* BP)
         auto* Prompt = G.Value(Text::StaticClass(), TEXT("Conv_StringToText"),
             {{TEXT("InString"), LocalText(G, TEXT("Press key"), TEXT("按下按键"))}});
         G.Call(UInputKeySelector::StaticClass(), TEXT("SetKeySelectionText"), {{TEXT("InKeySelectionText"), Prompt}}, Picker);
+        G.If(G.Calc(TEXT("BooleanAND"),G.Get(TEXT("HubActive")),Not(G,G.Get(TEXT("HubReview")))),[&] {
+            auto* Field = ScreenItem(G,Hold ? TEXT("HoldPicker") : TEXT("OpenPicker"));
+            G.Call(UInputKeySelector::StaticClass(),TEXT("SetSelectedKey"),{{TEXT("InSelectedKey"),Port(Chord,TEXT("InputChord"))}},Field);
+            G.Call(UInputKeySelector::StaticClass(),TEXT("SetKeySelectionText"),{{TEXT("InKeySelectionText"),Prompt}},Field);
+        });
     }
     G.Set(TEXT("UpdatingKeys"), TEXT("false"));
     Label(G, TEXT("OpenTitle"), LocalText(G, TEXT("Recap"), TEXT("复盘开关")));
@@ -193,6 +198,9 @@ void PositionPanel(UBlueprint* BP)
         LocalText(G, TEXT("Contrast"), TEXT("高对比")), LocalText(G, TEXT("Classic"), TEXT("标准配色"))));
     Label(G, TEXT("DockHudText"), LocalText(G, TEXT("Dock"), TEXT("停靠")));
     Label(G, TEXT("MoveHudText"), PickText(G, G.Get(TEXT("HubActive")), LocalText(G, TEXT("Home"), TEXT("归位")), LocalText(G, TEXT("Move"), TEXT("拖动"))));
+    G.If(G.Calc(TEXT("BooleanAND"),G.Get(TEXT("HubActive")),Not(G,G.Get(TEXT("HubReview")))),[&] {
+        ScreenOptions(G,Percent(Zoom),Percent(Alpha));
+    });
 }
 
 // Measure in viewport units so pointer movement remains independent of panel scale.

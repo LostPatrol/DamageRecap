@@ -194,4 +194,32 @@ Write-RecapTexture 'T_Trim' 456 10 {
     Add-RecapPolygon $gold @(0,7,72,7,69,10,0,10)
 }
 
+# Hub title plate and small symbols. Text, values and interactive elements are live Slate controls.
+Write-RecapTexture 'T_Hub' 1080 96 {
+    Add-RecapPolygon ([Color]::FromArgb(37,34,29)) @(14,0,1080,0,1080,48,0,48,0,14)
+    Add-RecapPolygon $gold @(14,0,298,0,272,48,0,48,0,14)
+    Add-RecapPolygon $gold @(305,0,314,0,288,48,279,48)
+    Add-RecapPolygon ([Color]::FromArgb(158,$gold)) @(320,0,327,0,301,48,294,48)
+    Add-RecapPolygon $gold @(325,0,1080,0,1080,2,324,2)
+    Add-RecapPolygon $ink @(17,24,27,7,47,7,57,24,47,41,27,41)
+    Add-RecapPolygon $gold @(21,23,30,23,35,12,40,28,44,23,53,23,53,26,45,26,39,35,34,20,32,26,21,26)
+    $pen = [Pen]::new($gold,2.4)
+    $graphics.DrawEllipse($pen,5,53,20,20)
+    $graphics.DrawLines($pen,[Point[]]@([Point]::new(15,56),[Point]::new(15,63),[Point]::new(21,66)))
+    $pen.Dispose()
+    Add-RecapPolygon ([ColorTranslator]::FromHtml('#FF6958')) @(41,52,49,52,49,59,56,59,56,67,49,67,49,74,41,74,41,67,34,67,34,59,41,59)
+    Add-RecapPolygon ([ColorTranslator]::FromHtml('#50D5FF')) @(64,54,75,51,86,54,86,63,83,69,75,76,67,69,64,63)
+    Add-RecapPolygon $ink @(69,58,75,56,81,58,81,63,79,67,75,70,71,67,69,63)
+    Add-RecapPolygon $ink @(99,54,114,63,99,72)
+    Add-RecapPolygon $ink @(127,54,133,54,133,72,127,72)
+    Add-RecapPolygon $ink @(137,54,143,54,143,72,137,72)
+    foreach ($n in 0..3) {
+        $x = 153+6*$n
+        $y = @(63,56,51,60)[$n]
+        Add-RecapPolygon $gold @($x,$y,($x+4),$y,($x+4),74,$x,74)
+    }
+    Add-RecapPolygon $gold @(189,59,201,59,195,66)
+    Add-RecapPolygon $gold @(217,55,222,55,231,63,222,71,217,71,225,63)
+}
+
 & "$PSScriptRoot/Draw-Badges.ps1"

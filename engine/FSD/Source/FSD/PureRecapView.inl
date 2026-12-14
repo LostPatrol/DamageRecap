@@ -390,51 +390,22 @@ void MakeArchiveTab(UWidgetTree* Tree, UCanvasPanel* Canvas)
     Button(Tree, Tab, TEXT("ArchiveButton"), 0, 0, 185, 40);
 }
 
-// Supply fixed-width columns inside one proportional, DPI-independent Hub layout.
+// An empty dock costs no Hub page creation during a mission.
+const TCHAR* const ScreenPath = TEXT("/Game/DownedRecapPak/WBP_HubCanvas");
+UClass* ScreenClass = nullptr;
+Pin* ScreenItem(FRecapGraph& G, const TCHAR* Key)
+{
+    return G.Get(Key, G.Get(TEXT("HubScreen")), ScreenClass);
+}
+
 void MakeEmbeddedLayout(UWidgetTree* Tree, UCanvasPanel* Canvas)
 {
-    auto* Scale = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass(), TEXT("Spread"));
-    Scale->bIsVariable = true;
-    Scale->SetVisibility(ESlateVisibility::Collapsed);
-    Scale->SetStretch(EStretch::ScaleToFit);
-    auto* Anchor = Canvas->AddChildToCanvas(Scale);
+    auto* Mount = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("Spread"));
+    Mount->bIsVariable = true;
+    Mount->SetVisibility(ESlateVisibility::Collapsed);
+    auto* Anchor = Canvas->AddChildToCanvas(Mount);
     Anchor->SetAnchors(FAnchors(0,0,1,1));
-    Anchor->SetOffsets(FMargin(10));
-    auto* Columns = Tree->ConstructWidget<UHorizontalBox>();
-    auto* Slot = CastChecked<UScaleBoxSlot>(Scale->AddChild(Columns));
-    Slot->SetHorizontalAlignment(HAlign_Center);
-    Slot->SetVerticalAlignment(VAlign_Center);
-    for (bool Left : {true, false})
-    {
-        auto* Width = Tree->ConstructWidget<USizeBox>();
-        Width->SetWidthOverride(PanelWidth);
-        auto* Column = Columns->AddChildToHorizontalBox(Width);
-        Column->SetPadding(FMargin(5,0));
-        Column->SetVerticalAlignment(VAlign_Top);
-        auto* Stack = Tree->ConstructWidget<UVerticalBox>();
-        Width->SetContent(Stack);
-        const auto Cell = [&](const TCHAR* Id) {
-            auto* Box = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), Id);
-            Box->bIsVariable = true;
-            Stack->AddChildToVerticalBox(Box);
-            return Box;
-        };
-        if (Left)
-        {
-            auto* Crop = Cell(TEXT("PageFace"));
-            Crop->SetHeightOverride(258);
-            Crop->SetClipping(EWidgetClipping::ClipToBoundsAlways);
-            Cell(TEXT("PagePools"));
-        }
-        else
-        {
-            auto* Banner = Foldout(Tree, Stack, NAME_None, 44);
-            Paint(Tree, Banner, 0, 0, PanelWidth, 3, Accent);
-            AddLabel(Tree, Banner, TEXT("PageTitle"), 20, 3, 416, 41, 16, Accent, TEXT(""), HAlign_Left, 55, true);
-            Cell(TEXT("PageTrack"));
-            Cell(TEXT("PageRows"));
-        }
-    }
+    Anchor->SetOffsets(FMargin(8));
 }
 
 // Keep the recap clear of the native call-for-help and spectate controls.
@@ -493,6 +464,12 @@ void Label(FRecapGraph& G, const TCHAR* Field, FRecapArg Value)
 {
     auto* Out = G.Value(Text::StaticClass(), TEXT("Conv_StringToText"), {{TEXT("InString"), Value}});
     G.Call(UTextBlock::StaticClass(), TEXT("SetText"), {{TEXT("InText"), Out}}, G.Get(Field));
+    // Hover and playback update outside the normal snapshot render.
+    if (!FCString::Strcmp(Field, TEXT("Readout")) || !FCString::Strcmp(Field, TEXT("PlayButtonText")) ||
+        !FCString::Strcmp(Field, TEXT("RateButtonText")))
+        G.If(G.Get(TEXT("HubReview")), [&] {
+            G.Call(UTextBlock::StaticClass(), TEXT("SetText"), {{TEXT("InText"), Out}}, ScreenItem(G, Field));
+        });
 }
 
 // Show an interaction surface or a passive subtree, or remove it from the layout.
@@ -589,6 +566,10 @@ void SetLegend(FRecapGraph& G, int32 Index, Pin* Total)
     }
 }
 
+void ScreenShow(FRecapGraph& G, const TCHAR* Name, const TCHAR* Visibility);
+void HubRow(FRecapGraph& G, int32 Index, Pin* Total);
+void HubSummary(FRecapGraph& G);
+
 // Partition the tail once for Other, then continue with the individually colored detail rows.
 void SetSourceRow(FRecapGraph& G, int32 Index, Pin* Total)
 {
@@ -604,8 +585,10 @@ void SetSourceRow(FRecapGraph& G, int32 Index, Pin* Total)
         };
         if (Index == 3)
         {
-            Combine(LocalText(G, TEXT("Other"), TEXT("其他")));
-            SetLegend(G, Index, Total);
+            G.If(Not(G, G.Get(TEXT("HubReview"))), [&] {
+                Combine(LocalText(G, TEXT("Other"), TEXT("其他")));
+                SetLegend(G, Index, Total);
+            });
         }
         const auto Largest = [&] {
             auto* Max = G.Call(Math::StaticClass(), TEXT("MaxOfFloatArray"), {{TEXT("FloatArray"), G.Get(TEXT("SortTotals"))}});
@@ -628,18 +611,18 @@ void SetSourceRow(FRecapGraph& G, int32 Index, Pin* Total)
         }
         else Largest();
         Append(G, TEXT("DisplayIds"), G.Get(TEXT("ToneIndex")));
-        G.If(G.Get(TEXT("Expanded")), [&] {
-            G.Call(UWidget::StaticClass(), TEXT("SetVisibility"), {{TEXT("InVisibility"), TEXT("Visible")}},
-                G.Get(*RowName(TEXT("Drill"), Index)));
-        }, [&] { Visible(G, *RowName(TEXT("Drill"), Index), false); });
-        if (Index < 3) SetLegend(G, Index, Total);
-        else
-        {
+        G.If(G.Get(TEXT("HubReview")), [&] { HubRow(G, Index, Total); }, [&] {
             G.If(G.Get(TEXT("Expanded")), [&] {
-                SetLegendLine(G, Index, Total, true);
-                Visible(G, *Row, true, true);
-            });
-        }
+                G.Call(UWidget::StaticClass(), TEXT("SetVisibility"), {{TEXT("InVisibility"), TEXT("Visible")}},
+                    G.Get(*RowName(TEXT("Drill"), Index)));
+                if (Index >= 3)
+                {
+                    SetLegendLine(G, Index, Total, true);
+                    Visible(G, *Row, true, true);
+                }
+            }, [&] { Visible(G, *RowName(TEXT("Drill"), Index), false); });
+            if (Index < 3) SetLegend(G, Index, Total);
+        });
     }, [&] {
         if (Index >= 3) Visible(G, *Row, false);
         if (Index < 4)
@@ -668,7 +651,6 @@ void Render(UBlueprint* BP)
     Label(G, TEXT("Title"), PickText(G, G.Get(TEXT("Archived")), LocalText(G, TEXT("LAST MISSION"), TEXT("上局复盘")), Title));
     Label(G, TEXT("TotalLabel"), LocalText(G, TEXT("DAMAGE"), TEXT("承伤")));
     G.Local(TEXT("KeyLabels"));
-    Label(G, TEXT("PageTitle"), LocalText(G, TEXT("MISSION TIMELINE"), TEXT("任务时间轴")));
     G.If(G.Get(TEXT("Expanded")), [&] { G.Local(TEXT("PlayLabels")); });
     G.Local(TEXT("PositionPanel"));
     G.Local(TEXT("BuildPalette"));
@@ -730,12 +712,13 @@ void Render(UBlueprint* BP)
     });
     RenderTimeline(G);
     PresentFace(G);
+    G.If(G.Get(TEXT("HubReview")), [&] { HubSummary(G); });
     G.If(Not(G, G.Get(TEXT("HubReview"))), [&] { Visible(G, TEXT("RecapPanel"), true, true); });
 }
 
 // Bind each stock UMG control to its corresponding generated function.
 void BindControl(FRecapGraph& G, const TCHAR* Widget, const TCHAR* Handler,
-    UClass* Class = UButton::StaticClass(), const TCHAR* Delegate = TEXT("OnClicked"))
+    UClass* Class = UButton::StaticClass(), const TCHAR* Delegate = TEXT("OnClicked"), bool Hub = false)
 {
     auto* Event = FindFProperty<FMulticastDelegateProperty>(Class, Delegate);
     check(Event);
@@ -745,7 +728,7 @@ void BindControl(FRecapGraph& G, const TCHAR* Widget, const TCHAR* Handler,
     auto* Callback = G.Add<UK2Node_CreateDelegate>();
     Callback->AllocateDefaultPins();
     Link(G.Self(), Callback->GetObjectInPin());
-    Link(G.Get(Widget), Port(Binding, TEXT("self")));
+    Link(Hub ? ScreenItem(G, Widget) : G.Get(Widget), Port(Binding, TEXT("self")));
     Link(Callback->GetDelegateOutPin(), Binding->GetDelegatePin());
     Callback->SetFunction(Handler);
     G.Step(Binding);

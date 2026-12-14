@@ -20,6 +20,17 @@ void MakeTimeline(UWidgetTree* Tree, UVerticalBox* Body)
     AddLabel(Tree, Area, TEXT("Density"), 225, 3, 82, 35, 12, Soft, TEXT(""), HAlign_Center);
     Button(Tree, Area, TEXT("ResetButton"), 320, 2, 136, 36);
     AddLabel(Tree, Area, TEXT("ResetLabel"), 333, 3, 103, 35, 13, Accent, TEXT(""), HAlign_Right, 45, true);
+    // Only this unlettered layer moves into the Hub. Native plot coordinates
+    // include both slider margins, the playhead and the down-marker rail.
+    auto* Captions = Area;
+    auto* Bed = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PlotBed"));
+    Bed->bIsVariable = true;
+    Bed->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    Place(Captions, Bed, 0, 0, PanelWidth, 168);
+    Area = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("PlotLayer"));
+    Area->bIsVariable = true;
+    Area->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    Bed->SetContent(Area);
     Paint(Tree, Area, 36, 44, TrackWidth, 56, FLinearColor(.065f, .052f, .034f));
     Paint(Tree, Area, 36, 146, TrackWidth, 4, FLinearColor(.15f, .14f, .12f));
     auto* Overview = Paint(Tree, Area, 36, 144, TrackWidth, 8, Accent, TEXT("ViewportBar"));
@@ -45,6 +56,8 @@ void MakeTimeline(UWidgetTree* Tree, UVerticalBox* Body)
     }
     auto* Head = Paint(Tree, Area, 34.5f, 41, 3, 61, Ink, TEXT("PlayHead"));
     Head->SetVisibility(ESlateVisibility::Collapsed);
+    auto* Plot = Area;
+    Area = Captions;
     for (int32 Index = 0; Index <= 4; ++Index)
         AddLabel(Tree, Area, *RowName(TEXT("Tick"), Index), Index * TrackWidth / 4, 105, 72, 30, 12, Soft, TEXT(""), HAlign_Center);
     // The lower rail always spans the mission. Arrows also reach tightly clustered downs.
@@ -65,7 +78,7 @@ void MakeTimeline(UWidgetTree* Tree, UVerticalBox* Body)
         Track->WidgetStyle.SetNormalThumbImage(Clear).SetHoveredThumbImage(Clear)
             .SetNormalBarImage(Clear).SetHoveredBarImage(Clear);
         // Extra padding keeps the outside halves of the two extreme grips clickable.
-        Place(Area, Track, 28, Y, TrackWidth + 16, Height);
+        Place(Plot, Track, 28, Y, TrackWidth + 16, Height);
     };
     Slider(TEXT("TimeTrack"), 38, 74);
     Slider(TEXT("MissionTrack"), 131, 35);

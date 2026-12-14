@@ -15,6 +15,15 @@ void PlayLabels(UBlueprint* BP)
     Label(G, TEXT("PlayButtonText"), PickText(G, G.Get(TEXT("Playing")),
         LocalText(G, TEXT("Pause"), TEXT("暂停")), LocalText(G, TEXT("Play"), TEXT("播放"))));
     Label(G, TEXT("RateButtonText"), Join(G, Number(G, PlayRate(G)), TEXT("×")));
+    G.If(G.Get(TEXT("HubReview")), [&] {
+        G.If(G.Get(TEXT("Playing")), [&] {
+            ScreenShow(G,TEXT("PauseGlyph"),TEXT("HitTestInvisible"));
+            ScreenShow(G,TEXT("PlayGlyph"),TEXT("Collapsed"));
+        }, [&] {
+            ScreenShow(G,TEXT("PlayGlyph"),TEXT("HitTestInvisible"));
+            ScreenShow(G,TEXT("PauseGlyph"),TEXT("Collapsed"));
+        });
+    });
 }
 
 // Only touch the playhead and its readout. Look up the preceding half-second for the active group.

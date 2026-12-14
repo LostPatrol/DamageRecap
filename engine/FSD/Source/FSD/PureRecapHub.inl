@@ -12,38 +12,82 @@ void MoveInto(FRecapGraph& G, Pin* Item, Pin* Dock)
     G.Call(UContentWidget::StaticClass(), TEXT("SetContent"), {{TEXT("Content"), Item}}, Dock);
 }
 
-// A page borrows controls only while it is open. Keep the timeline under its original mouse-event parent.
+// Space Rig mode has the same three stored values as the standalone cycle button.
+void HubChoices(UBlueprint* BP)
+{
+    for (int i = 0; i < 3; ++i)
+    {
+        auto G = RecapFunction(BP, *RowName(TEXT("ChooseRig"), i));
+        G.Set(TEXT("RigMode"), FString::FromInt(i));
+        G.Local(TEXT("RefreshTab"));
+        G.Local(TEXT("KeyLabels"));
+        G.Local(TEXT("PositionPanel"));
+        G.Local(TEXT("SavePrefs"));
+    }
+}
+
+// The screen has no framework imports or duplicate history. Bind directly to the existing handlers once.
+void EnsureScreen(FRecapGraph& G)
+{
+    G.If(Not(G, G.Valid(G.Get(TEXT("HubScreen")))), [&] {
+        auto* Create = G.Call(UWidgetBlueprintLibrary::StaticClass(), TEXT("Create"),
+                              {{TEXT("OwningPlayer"), G.Value(UUserWidget::StaticClass(), TEXT("GetOwningPlayer"), {}, G.Self())}});
+        Port(Create, TEXT("WidgetType"))->DefaultObject = ScreenClass;
+        G.Set(TEXT("HubScreen"), G.Cast(Port(Create, TEXT("ReturnValue")), ScreenClass));
+        G.If(Not(G, G.Valid(G.Get(TEXT("HubScreen")))), [&] { G.Return(); });
+        const auto Click = [&](const TCHAR* Id, const TCHAR* Action) {
+            BindControl(G, Id, Action, UButton::StaticClass(), TEXT("OnClicked"), true);
+        };
+        for (int i = 0; i < DetailRows; ++i)
+            Click(*RowName(TEXT("Drill"), i), *RowName(TEXT("FilterRow"), i));
+        Click(TEXT("ModeButton"), TEXT("ToggleMode"));
+        Click(TEXT("Short"), TEXT("ShortRange"));
+        Click(TEXT("Wide"), TEXT("WideRange"));
+        Click(TEXT("All"), TEXT("AllRange"));
+        Click(TEXT("ResetButton"), TEXT("ResetRange"));
+        Click(TEXT("Older"), TEXT("OlderDown"));
+        Click(TEXT("Newer"), TEXT("NewerDown"));
+        Click(TEXT("LifeButton"), TEXT("ShowLife"));
+        Click(TEXT("AutoButton"), TEXT("AutoFight"));
+        Click(TEXT("ChartButton"), TEXT("ToggleChart"));
+        Click(TEXT("PeakButton"), TEXT("ShowMoment"));
+        Click(TEXT("PlayButton"), TEXT("TogglePlay"));
+        Click(TEXT("RateButton"), TEXT("ChangeRate"));
+        Click(TEXT("MoveHud"), TEXT("GrabPanel"));
+        for (auto* Key : {TEXT("DockHud"), TEXT("ScaleHud"), TEXT("FadeHud"), TEXT("ToneHud")})
+            Click(Key, *(FString(TEXT("Change")) + Key));
+        Click(TEXT("ResetKeys"), TEXT("DefaultKeys"));
+        for (int i = 0; i < 3; ++i)
+            Click(*RowName(TEXT("Choice"), i), *RowName(TEXT("ChooseRig"), i));
+        BindControl(G, TEXT("OpenPicker"), TEXT("SetHotKey"), UInputKeySelector::StaticClass(), TEXT("OnKeySelected"), true);
+        BindControl(G, TEXT("HoldPicker"), TEXT("SetInteractKey"), UInputKeySelector::StaticClass(), TEXT("OnKeySelected"), true);
+    });
+}
+
 void EmbedReview(UBlueprint* BP)
 {
-    for (bool Review : {true,false})
+    for (bool Review : {true, false})
     {
         auto Open = RecapFunction(BP, Review ? TEXT("EmbedArchive") : TEXT("EmbedOptions"),
-            {{TEXT("Dock"), RecapType(K2::PC_Object, USizeBox::StaticClass())}});
+                                  {{TEXT("Dock"), RecapType(K2::PC_Object, USizeBox::StaticClass())}});
         auto Close = RecapFunction(BP, Review ? TEXT("DetachArchive") : TEXT("DetachOptions"));
         Open.If(Open.Get(TEXT("HubActive")), [&] { Open.Return(); });
+        EnsureScreen(Open);
         Open.Set(TEXT("HubActive"), TEXT("true"));
         Open.Set(TEXT("HubReview"), Review ? TEXT("true") : TEXT("false"));
         Open.Local(TEXT("RefreshTab"));
         Open.Set(TEXT("Chinese"), UsesChinese(Open));
         auto* Dock = RecapInput(Open, TEXT("Dock"));
+        ScreenShow(Open, TEXT("MissionBody"), Review ? TEXT("SelfHitTestInvisible") : TEXT("Collapsed"));
+        ScreenShow(Open, TEXT("SettingsBody"), Review ? TEXT("Collapsed") : TEXT("SelfHitTestInvisible"));
         auto* Matching = Close.Calc(TEXT("EqualEqual_BoolBool"), Close.Get(TEXT("HubReview")), Review ? TEXT("true") : TEXT("false"));
         Close.If(Not(Close, Close.Calc(TEXT("BooleanAND"), Close.Get(TEXT("HubActive")), Matching)), [&] { Close.Return(); });
         if (Review)
         {
             HideReview(Open);
             MoveInto(Open, Open.Self(), Dock);
-            MoveInto(Open, Open.Get(TEXT("FaceBox")), Open.Get(TEXT("PageFace")));
-            MoveInto(Open, Open.Get(TEXT("Pools")), Open.Get(TEXT("PagePools")));
-            MoveInto(Open, Open.Get(TEXT("Timeline")), Open.Get(TEXT("PageTrack")));
-            MoveInto(Open, Open.Get(TEXT("DetailBody")), Open.Get(TEXT("PageRows")));
-            // Settings already has a dedicated page. Center the six review actions in the freed space.
-            Visible(Open, TEXT("SettingsAction"), false);
-            Visible(Close, TEXT("SettingsAction"), true, true);
-            for (auto* G : {&Open, &Close})
-            {
-                auto* Position = G->Value(Math::StaticClass(), TEXT("MakeVector2D"), {{TEXT("X"), G == &Open ? TEXT("26") : TEXT("0")}});
-                G->Call(UWidget::StaticClass(), TEXT("SetRenderTranslation"), {{TEXT("Translation"), Position}}, G->Get(TEXT("ActionRail")));
-            }
+            MoveInto(Open, Open.Get(TEXT("HubScreen")), Open.Get(TEXT("Spread")));
+            MoveInto(Open, Open.Get(TEXT("PlotLayer")), ScreenItem(Open, TEXT("ChartDock")));
             Visible(Open, TEXT("Spread"), true, true);
             Open.Set(TEXT("Browsing"), TEXT("true"));
             Open.Set(TEXT("Expanded"), TEXT("true"));
@@ -51,31 +95,26 @@ void EmbedReview(UBlueprint* BP)
             StartReview(Open);
             HideReview(Close);
             Visible(Close, TEXT("Spread"), false);
+            MoveInto(Close, Close.Get(TEXT("PlotLayer")), Close.Get(TEXT("PlotBed")));
             Close.Call(UWidget::StaticClass(), TEXT("RemoveFromParent"), {}, Close.Self());
-            MoveInto(Close, Close.Get(TEXT("Pools")), Close.Get(TEXT("PoolDock")));
-            for (auto* Key : {TEXT("FaceBox"), TEXT("Timeline"), TEXT("DetailBody"), TEXT("BottomTrim")})
-            {
-                Close.Call(UWidget::StaticClass(), TEXT("RemoveFromParent"), {}, Close.Get(Key));
-                Close.Call(UVerticalBox::StaticClass(), TEXT("AddChildToVerticalBox"), {{TEXT("Content"), Close.Get(Key)}}, Close.Get(TEXT("PanelBody")));
-            }
         }
         else
         {
             Open.Set(TEXT("Playing"), TEXT("false"));
             Open.Set(TEXT("DragHud"), TEXT("false"));
+            MoveInto(Open, Open.Get(TEXT("HubScreen")), Dock);
             Open.Local(TEXT("PositionPanel"));
             Open.Local(TEXT("KeyLabels"));
-            MoveInto(Open, Open.Get(TEXT("Preferences")), Dock);
-            Visible(Open, TEXT("Preferences"), true, true);
             Visible(Open, TEXT("RecapPanel"), false);
-            MoveInto(Close, Close.Get(TEXT("Preferences")), Close.Get(TEXT("SettingsDock")));
-            Visible(Close, TEXT("Preferences"), false);
             Close.Set(TEXT("ShowPrefs"), TEXT("false"));
         }
+        Close.Call(UWidget::StaticClass(), TEXT("RemoveFromParent"), {}, Close.Get(TEXT("HubScreen")));
         Close.Set(TEXT("HubActive"), TEXT("false"));
         Close.Set(TEXT("HubReview"), TEXT("false"));
         Close.Local(TEXT("RefreshTab"));
-        if (!Review) Close.If(Close.Calc(TEXT("BooleanOR"), Close.Get(TEXT("Displayed")), Close.Get(TEXT("Browsing"))), [&] { Close.Local(TEXT("RenderRecap")); });
+        if (!Review)
+            Close.If(Close.Calc(TEXT("BooleanOR"), Close.Get(TEXT("Displayed")), Close.Get(TEXT("Browsing"))),
+                     [&] { Close.Local(TEXT("RenderRecap")); });
     }
 }
 
@@ -119,33 +158,9 @@ UClass* MakeHubPage(UClass* Widget, bool Review)
     auto* Dock = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PageDock"));
     Dock->bIsVariable = true;
     Tree->RootWidget = Dock;
-    if (!Review)
-    {
-        auto* Scale = Tree->ConstructWidget<UScaleBox>();
-        Tree->RootWidget = Scale;
-        Scale->SetStretch(EStretch::ScaleToFit);
-        auto* Wrap = Tree->ConstructWidget<USizeBox>();
-        Wrap->SetWidthOverride(570);
-        Wrap->SetHeightOverride(300);
-        auto* Layout = CastChecked<UScaleBoxSlot>(Scale->AddChild(Wrap));
-        Layout->SetHorizontalAlignment(HAlign_Center);
-        Layout->SetVerticalAlignment(VAlign_Center);
-        auto* Canvas = Tree->ConstructWidget<UCanvasPanel>();
-        Wrap->SetContent(Canvas);
-        Paint(Tree, Canvas, 57, 63, 456, 45, Accent);
-        AddLabel(Tree, Canvas, TEXT("SettingsTitle"), 76, 63, 416, 45, 17, Black, TEXT(""), HAlign_Left, 60, true);
-        Place(Canvas, Dock, 57, 108, 456, 120);
-        AddLabel(Tree, Canvas, TEXT("SettingsHelp"), 57, 236, 456, 30, 12, Soft, TEXT(""), HAlign_Center);
-    }
     CompileRecap(BP);
     auto Open = Override(BP, Interface, TEXT("HubPageOpened"));
     Open.If(Open.Valid(Open.Get(TEXT("SourceView"))), [&] {
-        if (!Review)
-        {
-            auto* Zh = UsesChinese(Open);
-            Label(Open, TEXT("SettingsTitle"), PickText(Open, Zh, TEXT("承伤复盘    /    界面与操作"), TEXT("DAMAGE RECAP    /    HUD & CONTROLS")));
-            Label(Open, TEXT("SettingsHelp"), PickText(Open, Zh, TEXT("自动模式仅在 Mod Hub 可查看上局时隐藏入口。"), TEXT("Auto hides the tab when Last Mission is available in Mod Hub.")));
-        }
         Open.Call(Widget, Review ? TEXT("EmbedArchive") : TEXT("EmbedOptions"), {{TEXT("Dock"), Open.Get(TEXT("PageDock"))}}, Open.Get(TEXT("SourceView")));
     });
     for (bool Destroy : {false,true})
