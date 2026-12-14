@@ -149,6 +149,7 @@ void ReviewControls(UBlueprint* BP)
             D.Set(TEXT("Drilling"), TEXT("true"));
         });
         D.Set(TEXT("ByKind"), Not(D, D.Get(TEXT("ByKind"))));
+        D.If(D.Get(TEXT("HubReview")), [&] { D.Set(TEXT("HubOffset"), TEXT("0")); });
         D.Set(TEXT("WaveReady"), TEXT("false"));
         D.Local(TEXT("RenderRecap"));
     }

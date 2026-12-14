@@ -417,6 +417,7 @@ void TimelineControls(UBlueprint* BP)
         G.If(AltHeld(G), [&] {
             G.Set(Field, Not(G, G.Get(Field)));
             if (!Time) G.Set(TEXT("Drilling"), TEXT("false"));
+            if (!Time) G.If(G.Get(TEXT("HubReview")), [&] { G.Set(TEXT("HubOffset"), TEXT("0")); });
             G.Local(TEXT("RenderRecap"));
         });
     }
@@ -564,6 +565,29 @@ void TimelinePointer(UBlueprint* BP, bool Wheel)
     // Test the event location directly. Hover state can lag by one Slate frame.
     auto* Input = RecapInput(G, Wheel ? TEXT("MouseEvent") : TEXT("InMouseEvent"));
     auto* Position = G.Value(UKismetInputLibrary::StaticClass(), TEXT("PointerEvent_GetScreenSpacePosition"), {{TEXT("Input"), Input}});
+    if (Wheel)
+    {
+        // Consume list gestures even at either end. Never pass them on to zoom or the parent page.
+        G.If(G.Calc(TEXT("BooleanAND"), G.Get(TEXT("HubReview")), G.Get(TEXT("HubAll"))), [&] {
+            const auto Inside = [&](const TCHAR* Name) {
+                auto* Bounds = G.Value(UWidget::StaticClass(), TEXT("GetCachedGeometry"), {}, ScreenItem(G, Name));
+                return G.Value(USlateBlueprintLibrary::StaticClass(), TEXT("IsUnderLocation"),
+                               {{TEXT("Geometry"), Bounds}, {TEXT("AbsoluteCoordinate"), Position}});
+            };
+            auto* Over = G.Calc(TEXT("BooleanOR"), Inside(TEXT("ListArea")), Inside(TEXT("ListScroll")));
+            G.If(G.Calc(TEXT("BooleanAND"), Over, G.Calc(TEXT("Greater_IntInt"), LastHubOffset(G), TEXT("0"))), [&] {
+                auto* Delta = G.Value(UKismetInputLibrary::StaticClass(), TEXT("PointerEvent_GetWheelDelta"), {{TEXT("Input"), Input}});
+                auto* Step = G.Calc(TEXT("Round"), G.Calc(TEXT("SignOfFloat"), Delta));
+                G.Set(TEXT("HubOffset"), G.Calc(TEXT("Subtract_IntInt"), G.Get(TEXT("HubOffset")), Step));
+                G.Local(TEXT("RefreshHubRows"));
+                auto* Stop = G.Add<UK2Node_FunctionResult>();
+                Stop->FunctionReference = End->FunctionReference;
+                Stop->AllocateDefaultPins();
+                Link(G.Exec, Port(Stop, TEXT("execute")));
+                Link(G.Value(UWidgetBlueprintLibrary::StaticClass(), TEXT("Handled")), Port(Stop, TEXT("ReturnValue")));
+            });
+        });
+    }
     auto* Geometry = G.Value(UWidget::StaticClass(), TEXT("GetCachedGeometry"), {}, G.Get(TEXT("TimeTrack")));
     auto* Hover = G.Value(USlateBlueprintLibrary::StaticClass(), TEXT("IsUnderLocation"),
         {{TEXT("Geometry"), Geometry}, {TEXT("AbsoluteCoordinate"), Position}});

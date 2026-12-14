@@ -8,7 +8,6 @@ struct FHubArt
 {
     UWidgetTree* Tree;
     UTexture2D* Sheet;
-    UTexture2D* Arc;
 
     void Symbol(UCanvasPanel* Area, int Index, float X, float Y, FName Name = NAME_None) const
     {
@@ -53,33 +52,37 @@ void FHubArt::Ranking(UCanvasPanel* Page) const
     Place(Page, Ring, 25, 61, 170, 170);
     for (bool Right : {true, false})
     {
-        auto* Clip = Tree->ConstructWidget<UCanvasPanel>();
+        auto* Clip = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), Right ? TEXT("RightLayer") : TEXT("LeftLayer"));
+        Clip->bIsVariable = true;
         Clip->SetClipping(EWidgetClipping::ClipToBounds);
         Place(Ring, Clip, Right ? 85 : 0, 0, 85, 170);
-        for (int i = DetailRows - 1; i >= 0; --i)
-        {
-            auto* Slice = Tree->ConstructWidget<UImage>(UImage::StaticClass(), *RowName(Right ? TEXT("RightArc") : TEXT("LeftArc"), i));
-            Slice->bIsVariable = true;
-            Slice->SetBrushFromTexture(Arc);
-            Place(Clip, Slice, Right ? -85 : 0, 0, 170, 170);
-        }
     }
+    const auto Fold = [&](UCanvasPanel* Parent, bool More, int X, int Y) {
+        auto* Box = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), More ? TEXT("ExpandBox") : TEXT("CollapseBox"));
+        Box->bIsVariable = true;
+        Box->SetVisibility(ESlateVisibility::Collapsed);
+        Place(Parent, Box, X, Y, 134, 26);
+        Key(Box, More ? TEXT("ExpandList") : TEXT("CollapseList"), More ? TEXT("ShowAll") : TEXT("ShowLess"), 0, 0, 134, 26,
+            FLinearColor(.14f, .087f, .021f), Accent, 14);
+    };
+    Fold(Page, false, 346, 12);
     AddLabel(Tree, Page, TEXT("Primary"), 52, 104, 116, 61, 36, Ink, TEXT(""), HAlign_Center, 0, true);
     AddLabel(Tree, Page, TEXT("TotalLabel"), 61, 160, 98, 26, 14, Soft, TEXT(""), HAlign_Center, 70);
     AddLabel(Tree, Page, TEXT("NoHits"), 253, 121, 760, 50, 19, Soft, TEXT(""), HAlign_Center);
-    auto* Frame = Tree->ConstructWidget<UBorder>();
+    auto* Frame = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ListArea"));
+    Frame->bIsVariable = true;
     Frame->SetBrush(FSlateColorBrush(FLinearColor::Transparent));
     Frame->SetPadding(FMargin(0));
     Frame->SetVerticalAlignment(VAlign_Center);
     Frame->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-    Place(Page, Frame, 248, 52, 804, 188);
+    Place(Page, Frame, 248, 50, 796, 196);
     auto* Stack = Tree->ConstructWidget<UVerticalBox>();
     Frame->SetContent(Stack);
     for (int i = 0; i < DetailRows; ++i)
     {
         auto* Holder = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *RowName(TEXT("Band"), i));
         Holder->bIsVariable = true;
-        Holder->SetHeightOverride(26);
+        Holder->SetHeightOverride(28);
         Stack->AddChildToVerticalBox(Holder);
         auto* Bed = Tree->ConstructWidget<UCanvasPanel>();
         Holder->SetContent(Bed);
@@ -88,71 +91,88 @@ void FHubArt::Ranking(UCanvasPanel* Page) const
         Align->SetAnchors(FAnchors(0, .5f));
         Align->SetAlignment(FVector2D(0, .5f));
         Align->SetPosition(FVector2D::ZeroVector);
-        Align->SetSize(FVector2D(804, 26));
+        Align->SetSize(FVector2D(796, 26));
         auto* Icon = Tree->ConstructWidget<UImage>(UImage::StaticClass(), *RowName(TEXT("Badge"), i));
         Icon->bIsVariable = true;
         Place(Row, Icon, 1, 1, 24, 24);
-        auto* Name = AddLabel(Tree, Row, *RowName(TEXT("Threat"), i), 42, 0, 274, 26, 17, Ink, TEXT(""), HAlign_Left, 0, true);
+        auto* Name = AddLabel(Tree, Row, *RowName(TEXT("Threat"), i), 42, 0, 274, 26, 17, Ink, TEXT(""), HAlign_Left, 0, false);
         Name->SetStretch(EStretch::None);
         Name->SetClipping(EWidgetClipping::ClipToBounds);
         AddLabel(Tree, Row, *RowName(TEXT("Taken"), i), 318, 0, 96, 26, 17, Ink, TEXT(""), HAlign_Right, 0, true);
         MakeBar(Tree, Row, i, 437, 9, 275, 8);
-        ShareLabel(Tree, Row, TEXT("Part"), i, 719, 0, 85, 26, 17);
+        ShareLabel(Tree, Row, TEXT("Part"), i, 717, 0, 79, 26, 17);
         Button(Tree, Bed, *RowName(TEXT("Drill"), i), 0, 0, 804, 26);
         auto* Hit = CastChecked<UCanvasPanelSlot>(Bed->GetChildAt(1)->Slot);
         Hit->SetAnchors(FAnchors(0, 0, 1, 1));
         Hit->SetOffsets(FMargin(0));
+        if (i == DetailRows - 1)
+            Fold(Bed, true, 186, 1);
     }
-    Paint(Tree, Page, 0, 244, 1080, 46, HubShade);
-    Symbol(Page, 1, 21, 252);
-    AddLabel(Tree, Page, TEXT("HealthLabel"), 59, 244, 86, 46, 16, Soft);
-    AddLabel(Tree, Page, TEXT("HealthPool"), 143, 244, 98, 46, 19, HealthColor, TEXT(""), HAlign_Left, 0, true);
-    Symbol(Page, 2, 244, 252);
-    AddLabel(Tree, Page, TEXT("ShieldLabel"), 282, 244, 83, 46, 16, Soft);
-    AddLabel(Tree, Page, TEXT("ShieldPool"), 368, 244, 98, 46, 19, ShieldColor, TEXT(""), HAlign_Left, 0, true);
-    AddLabel(Tree, Page, TEXT("Context"), 460, 244, 342, 46, 15, Soft, TEXT(""), HAlign_Right);
-    Key(Page, TEXT("ModeButton"), TEXT("Mode"), 829, 249, 226, 36, FLinearColor(.13f, .085f, .023f), Accent);
+    auto* Scroll = Tree->ConstructWidget<USlider>(USlider::StaticClass(), TEXT("ListScroll"));
+    Scroll->bIsVariable = true;
+    Scroll->IsFocusable = false;
+    Scroll->Orientation = Orient_Vertical;
+    Scroll->IndentHandle = true;
+    Scroll->StepSize = .001f;
+    Scroll->SetVisibility(ESlateVisibility::Collapsed);
+    FSlateColorBrush Thumb(Accent);
+    Thumb.ImageSize = FVector2D(32, 8);
+    Scroll->WidgetStyle.SetNormalThumbImage(Thumb)
+        .SetHoveredThumbImage(Thumb)
+        .SetNormalBarImage(FSlateColorBrush(HubLine))
+        .SetHoveredBarImage(FSlateColorBrush(HubButton))
+        .SetBarThickness(4);
+    Place(Page, Scroll, 1048, 50, 30, 196);
+    Paint(Tree, Page, 0, 249, 1080, 40, HubShade);
+    Symbol(Page, 1, 21, 254);
+    AddLabel(Tree, Page, TEXT("HealthLabel"), 59, 249, 86, 40, 16, Soft);
+    AddLabel(Tree, Page, TEXT("HealthPool"), 143, 249, 98, 40, 19, HealthColor, TEXT(""), HAlign_Left, 0, true);
+    Symbol(Page, 2, 249, 254);
+    AddLabel(Tree, Page, TEXT("ShieldLabel"), 282, 249, 83, 40, 16, Soft);
+    AddLabel(Tree, Page, TEXT("ShieldPool"), 368, 249, 98, 40, 19, ShieldColor, TEXT(""), HAlign_Left, 0, true);
+    AddLabel(Tree, Page, TEXT("Context"), 460, 249, 342, 40, 15, Soft, TEXT(""), HAlign_Right);
+    Key(Page, TEXT("ModeButton"), TEXT("Mode"), 829, 251, 226, 36, FLinearColor(.13f, .085f, .023f), Accent);
 }
 
 void FHubArt::Chart(UCanvasPanel* Page) const
 {
-    Symbol(Page, 5, 21, 305);
-    AddLabel(Tree, Page, TEXT("ChartTitle"), 60, 298, 240, 42, 18, Accent, TEXT(""), HAlign_Left, 30, true);
+    Symbol(Page, 5, 21, 297);
+    AddLabel(Tree, Page, TEXT("ChartTitle"), 60, 290, 240, 42, 18, Accent, TEXT(""), HAlign_Left, 30, true);
     int X = 329;
     for (auto* KeyName : {TEXT("Short"), TEXT("Wide"), TEXT("All")})
     {
-        Paint(Tree, Page, X, 302, 107, 34, FLinearColor::White, *(FString(KeyName) + TEXT("Fill")));
-        Button(Tree, Page, KeyName, X, 300, 107, 38);
-        AddLabel(Tree, Page, *(FString(KeyName) + TEXT("Caption")), X, 302, 107, 34, 15, Ink, TEXT(""), HAlign_Center, 15, true);
+        Paint(Tree, Page, X, 294, 107, 34, FLinearColor::White, *(FString(KeyName) + TEXT("Fill")));
+        Button(Tree, Page, KeyName, X, 292, 107, 38);
+        AddLabel(Tree, Page, *(FString(KeyName) + TEXT("Caption")), X, 294, 107, 34, 15, Ink, TEXT(""), HAlign_Center, 15, true);
         X += 112;
     }
-    AddLabel(Tree, Page, TEXT("Density"), 688, 299, 186, 40, 15, Soft, TEXT(""), HAlign_Right);
-    Key(Page, TEXT("ResetButton"), TEXT("ResetLabel"), 900, 302, 155, 34, HubShade, Accent, 15);
+    AddLabel(Tree, Page, TEXT("Density"), 688, 291, 186, 40, 15, Soft, TEXT(""), HAlign_Right);
+    Key(Page, TEXT("ResetButton"), TEXT("ResetLabel"), 900, 294, 155, 34, HubShade, Accent, 15);
     // Keep the two sliders under the view receiving wheel/double-click events.
     // The graph occupies x=60..1020. All lettering is outside the scaled plot.
     auto* Slot = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("ChartDock"));
     Slot->bIsVariable = true;
     Slot->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
     Slot->SetRenderTransformPivot(FVector2D::ZeroVector);
-    Slot->SetRenderScale(FVector2D(2.5f, 1));
-    Place(Page, Slot, -30, 303, 456, 168);
+    Slot->SetRenderScale(FVector2D(2.5f, 1.2f));
+    Place(Page, Slot, -30, 284, 456, 168);
     for (int i = 0; i <= 4; ++i)
-        AddLabel(Tree, Page, *RowName(TEXT("Tick"), i), 240 * i, 410, 120, 25, 14, Soft, TEXT(""), HAlign_Center);
+        AddLabel(Tree, Page, *RowName(TEXT("Tick"), i), 240 * i, 414, 120, 25, 14, Soft, TEXT(""), HAlign_Center);
     for (bool Left : {true, false})
     {
         int Start = Left ? 0 : 1041;
-        Button(Tree, Page, Left ? TEXT("Older") : TEXT("Newer"), Start, 433, 39, 36);
-        AddLabel(Tree, Page, NAME_None, Start, 432, 39, 36, 20, Accent, Left ? TEXT("<") : TEXT(">"), HAlign_Center, 0, true);
+        Button(Tree, Page, Left ? TEXT("Older") : TEXT("Newer"), Start, 444, 39, 36);
+        AddLabel(Tree, Page, NAME_None, Start, 443, 39, 36, 20, Accent, Left ? TEXT("<") : TEXT(">"), HAlign_Center, 0, true);
     }
-    AddLabel(Tree, Page, TEXT("Readout"), 24, 462, 1032, 30, 15, Soft, TEXT(""), HAlign_Center);
+    AddLabel(Tree, Page, TEXT("Readout"), 24, 470, 1032, 25, 15, Soft, TEXT(""), HAlign_Center);
     Paint(Tree, Page, 0, 494, 1080, 1, HubLine);
-    Key(Page, TEXT("LifeButton"), TEXT("LifeButtonText"), 23, 502, 156, 37, HubShade);
-    Key(Page, TEXT("AutoButton"), TEXT("AutoButtonText"), 186, 502, 145, 37, HubShade);
-    Key(Page, TEXT("ChartButton"), TEXT("ChartButtonText"), 351, 502, 170, 37, HubButton, Accent);
-    Key(Page, TEXT("PeakButton"), TEXT("PeakButtonText"), 528, 502, 145, 37, HubButton, Accent);
-    Key(Page, TEXT("PlayButton"), TEXT("PlayButtonText"), 784, 502, 164, 37, Accent, Black, 17, 24);
-    Symbol(Page, 3, 806, 505, TEXT("PlayGlyph"));
-    Symbol(Page, 4, 806, 505, TEXT("PauseGlyph"));
+    Key(Page, TEXT("LifeButton"), TEXT("LifeButtonText"), 23, 502, 161, 37, HubShade);
+    Key(Page, TEXT("AutoButton"), TEXT("AutoButtonText"), 191, 502, 130, 37, HubShade);
+    Key(Page, TEXT("ChartButton"), TEXT("ChartButtonText"), 395, 502, 150, 37, HubButton, Accent);
+    Key(Page, TEXT("PeakButton"), TEXT("PeakButtonText"), 552, 502, 150, 37, HubButton, Accent);
+    Key(Page, TEXT("PlayButton"), TEXT("PlayButtonText"), 776, 502, 172, 37, Accent, Black, 17, 24);
+    Symbol(Page, 3, 800, 505, TEXT("PlayGlyph"));
+    Symbol(Page, 4, 800, 505, TEXT("PauseGlyph"));
     Key(Page, TEXT("RateButton"), TEXT("RateButtonText"), 955, 502, 100, 37, HubButton, Accent);
 }
 
@@ -177,11 +197,16 @@ void FHubArt::Controls(UCanvasPanel* Page) const
         const TCHAR* Rows[] = {TEXT("ScaleLabel"), TEXT("FadeLabel"), TEXT("PaletteLabel")};
         const int Y = 137 + i * 42;
         Field(Y, Rows[i]);
-        Key(Page, Names[i], *(FString(Names[i]) + TEXT("Text")), 604, Y, 451, 38);
-        Symbol(Page, 7, 1011, Y + 4);
+        Paint(Tree, Page, 604, Y, 451, 38, HubButton);
+        Button(Tree, Page, *(FString(TEXT("Prev")) + Names[i]), 604, Y, 66, 38);
+        Button(Tree, Page, Names[i], 989, Y, 66, 38);
+        Symbol(Page, 8, 622, Y + 4);
+        Symbol(Page, 7, 1007, Y + 4);
+        AddLabel(Tree, Page, *(FString(Names[i]) + TEXT("Text")), 670, Y, 319, 38, 16, Ink, TEXT(""), HAlign_Center, 15, true);
     }
     Section(267, TEXT("KeysSection"));
-    Key(Page, TEXT("ResetKeys"), TEXT("ResetKeysText"), 872, 269, 183, 32, HubDark, Accent, 15);
+    Key(Page, TEXT("ResetKeys"), TEXT("ResetKeysText"), 872, 269, 183, 32, HubShade, Accent, 15, 25);
+    Symbol(Page, 9, 886, 270);
     for (bool Hold : {false, true})
     {
         const int Y = 306 + (Hold ? 42 : 0);
@@ -209,14 +234,13 @@ void FHubArt::Controls(UCanvasPanel* Page) const
     AddLabel(Tree, Page, TEXT("SettingsHelp"), 47, 476, 980, 40, 15, Soft);
 }
 
-UClass* MakeHubCanvas(UWidgetTree* Original)
+UClass* MakeHubCanvas()
 {
     auto* BP = CastChecked<UWidgetBlueprint>(
         FKismetEditorUtilities::CreateBlueprint(UUserWidget::StaticClass(), CreatePackage(ScreenPath), TEXT("WBP_HubCanvas"), BPTYPE_Normal,
                                                 UWidgetBlueprint::StaticClass(), UWidgetBlueprintGeneratedClass::StaticClass()));
     auto* Tree = BP->WidgetTree;
-    auto* Arc = CastChecked<UImage>(Original->FindWidget(TEXT("ArcRight0")));
-    const FHubArt Art{Tree, RecapTexture(TEXT("Hub"), 1080, 96), CastChecked<UTexture2D>(Arc->Brush.GetResourceObject())};
+    const FHubArt Art{Tree, RecapTexture(TEXT("Hub"), 1080, 96)};
     auto* Scale = Tree->ConstructWidget<UScaleBox>();
     Tree->RootWidget = Scale;
     Scale->SetStretch(EStretch::ScaleToFit);
@@ -275,19 +299,6 @@ void HubRow(FRecapGraph& G, int32 Index, Pin* Total)
     auto* Tone = G.Get(TEXT("ToneIndex"));
     auto* Color = G.Get(TEXT("RowColor"));
     auto* Amount = G.Get(TEXT("RowAmount"));
-    // The aggregate owns the entire tail. Its amount is still in Remaining,
-    // whereas individual rows were already subtracted by the shared sorter.
-    auto* EndAngle = G.Calc(TEXT("Multiply_FloatFloat"), TEXT("360"),
-                            G.Calc(TEXT("Subtract_FloatFloat"), TEXT("1"), G.Calc(TEXT("Divide_FloatFloat"), G.Get(TEXT("Remaining")), Total)));
-    auto* Last = G.Calc(TEXT("LessEqual_IntInt"), G.Length(TEXT("SourceNames")), FString::FromInt(Index + 1));
-    FRecapArg Angle = Index == DetailRows - 1 ? FRecapArg(TEXT("360")) : FRecapArg(PickNumber(G, Last, TEXT("360"), EndAngle));
-    for (bool Right : {true, false})
-    {
-        auto* Slice = Item(Right ? TEXT("RightArc") : TEXT("LeftArc"));
-        G.Call(UImage::StaticClass(), TEXT("SetColorAndOpacity"), {{TEXT("InColorAndOpacity"), Color}}, Slice);
-        G.Call(UWidget::StaticClass(), TEXT("SetRenderTransformAngle"),
-               {{TEXT("Angle"), G.Calc(Right ? TEXT("FMin") : TEXT("FMax"), Angle, TEXT("180"))}}, Slice);
-    }
     const auto Icon = [&](bool Aggregate) {
         auto* Call = G.Local(TEXT("PaintIcon"), {{TEXT("TargetIcon"), Item(TEXT("Badge"))},
                                                  {TEXT("Tone"), Color},
@@ -310,6 +321,126 @@ void HubRow(FRecapGraph& G, int32 Index, Pin* Total)
     G.Call(UProgressBar::StaticClass(), TEXT("SetPercent"), {{TEXT("InPercent"), G.Calc(TEXT("Divide_FloatFloat"), Amount, Total)}},
            Item(TEXT("SourceBar")));
     G.Call(UProgressBar::StaticClass(), TEXT("SetFillColorAndOpacity"), {{TEXT("InColor"), Color}}, Item(TEXT("SourceBar")));
+}
+
+// A row is a viewport slot. Only these seven controls and their click IDs change on scroll.
+Pin* LastHubOffset(FRecapGraph& G)
+{
+    return G.Calc(TEXT("Max"), TEXT("0"), G.Calc(TEXT("Subtract_IntInt"), G.Length(TEXT("HubOrder")), FString::FromInt(DetailRows)));
+}
+
+void HubWindow(UBlueprint* BP)
+{
+    auto G = RecapFunction(BP, TEXT("RefreshHubRows"));
+    auto* Count = G.Length(TEXT("HubOrder"));
+    auto* Total = G.Calc(TEXT("Add_FloatFloat"), G.Get(TEXT("SnapshotHp")), G.Get(TEXT("SnapshotShield")));
+    auto* Limit = LastHubOffset(G);
+    auto* Offset = G.Get(TEXT("HubOffset"));
+    G.Set(TEXT("HubOffset"),
+          G.Value(Math::StaticClass(), TEXT("Clamp"), {{TEXT("Value"), Offset}, {TEXT("Min"), TEXT("0")}, {TEXT("Max"), Limit}}));
+    G.If(G.Calc(TEXT("Greater_IntInt"), Limit, TEXT("0")), [&] {
+        auto* Ratio = G.Calc(TEXT("Divide_FloatFloat"), Offset, Limit);
+        G.Call(USlider::StaticClass(), TEXT("SetValue"), {{TEXT("InValue"), G.Calc(TEXT("Subtract_FloatFloat"), TEXT("1"), Ratio)}},
+               ScreenItem(G, TEXT("ListScroll")));
+    });
+    G.Array(TEXT("Array_Clear"), TEXT("DisplayIds"));
+    for (int32 i = 0; i < DetailRows; ++i)
+    {
+        auto* Position = G.Calc(TEXT("Add_IntInt"), Offset, FString::FromInt(i));
+        G.If(G.Calc(TEXT("Less_IntInt"), Position, Count), [&] {
+            auto* Index = G.At(TEXT("HubOrder"), Position);
+            G.If(G.Calc(TEXT("Less_IntInt"), Index, TEXT("0")), [&] {
+                G.Set(TEXT("ToneIndex"), TEXT("-1"));
+                G.Set(TEXT("RowName"), LocalText(G, TEXT("Remaining"), TEXT("其余合计")));
+                G.Set(TEXT("RowAmount"), G.Get(TEXT("Remaining")));
+                G.Set(TEXT("RowShare"), G.Get(TEXT("RemainingShare")));
+                G.Set(TEXT("RowColor"), OtherColor.ToString());
+            }, [&] {
+                G.Set(TEXT("ToneIndex"), PaletteIndex(G, G.At(TEXT("SourceNames"), Index)));
+                G.Set(TEXT("RowName"), G.At(TEXT("PaletteLabels"), G.Get(TEXT("ToneIndex"))));
+                G.Set(TEXT("RowColor"), G.At(TEXT("PaletteColors"), G.Get(TEXT("ToneIndex"))));
+                G.Set(TEXT("RowAmount"), G.At(TEXT("SourceTotals"), Index));
+                G.Set(TEXT("RowShare"), G.At(TEXT("Shares"), Index));
+            });
+            Append(G, TEXT("DisplayIds"), G.Get(TEXT("ToneIndex")));
+            HubRow(G, i, Total);
+        });
+    }
+}
+
+// Allocate clipped half-arcs lazily. Back-to-front order keeps the last slice
+// behind the earlier cumulative angles as the interval gains or loses entries.
+void HubArc(FRecapGraph& G, Pin* Layer, Pin* Angle, bool Right)
+{
+    auto* Pool = Right ? TEXT("HubRight") : TEXT("HubLeft");
+    G.If(G.Calc(TEXT("EqualEqual_IntInt"), Layer, G.Length(Pool)), [&] {
+        auto* Spawn = G.Call(Gameplay::StaticClass(), TEXT("SpawnObject"), {{TEXT("Outer"), G.Self()}});
+        Port(Spawn, TEXT("ObjectClass"))->DefaultObject = UImage::StaticClass();
+        auto* Arc = G.Cast(Port(Spawn, TEXT("ReturnValue")), UImage::StaticClass());
+        Append(G, Pool, Arc);
+        auto* Set = G.Call(UImage::StaticClass(), TEXT("SetBrushFromTexture"), {}, Arc);
+        auto* Tree = CastChecked<UWidgetBlueprint>(G.BP)->WidgetTree;
+        Port(Set, TEXT("Texture"))->DefaultObject = CastChecked<UImage>(Tree->FindWidget(TEXT("ArcRight0")))->Brush.GetResourceObject();
+        auto* Plane = ScreenItem(G, Right ? TEXT("RightLayer") : TEXT("LeftLayer"));
+        auto* Slot = G.Value(UCanvasPanel::StaticClass(), TEXT("AddChildToCanvas"), {{TEXT("Content"), Arc}}, Plane);
+        const auto Vec = [&](const TCHAR* X, const TCHAR* Y) {
+            return G.Value(Math::StaticClass(), TEXT("MakeVector2D"), {{TEXT("X"), X}, {TEXT("Y"), Y}});
+        };
+        G.Call(UCanvasPanelSlot::StaticClass(), TEXT("SetPosition"), {{TEXT("InPosition"), Vec(Right ? TEXT("-85") : TEXT("0"), TEXT("0"))}},
+               Slot);
+        G.Call(UCanvasPanelSlot::StaticClass(), TEXT("SetSize"), {{TEXT("InSize"), Vec(TEXT("170"), TEXT("170"))}}, Slot);
+        G.Call(UCanvasPanelSlot::StaticClass(), TEXT("SetZOrder"), {{TEXT("InZOrder"), G.Calc(TEXT("Subtract_IntInt"), TEXT("0"), Layer)}},
+               Slot);
+    });
+    auto* Slice = G.At(Pool, Layer);
+    G.Call(UWidget::StaticClass(), TEXT("SetVisibility"), {{TEXT("InVisibility"), TEXT("HitTestInvisible")}}, Slice);
+    G.Call(UImage::StaticClass(), TEXT("SetColorAndOpacity"), {{TEXT("InColorAndOpacity"), G.Get(TEXT("RowColor"))}}, Slice);
+    G.Call(UWidget::StaticClass(), TEXT("SetRenderTransformAngle"),
+           {{TEXT("Angle"), G.Calc(Right ? TEXT("FMin") : TEXT("FMax"), Angle, TEXT("180"))}}, Slice);
+}
+
+void HubRanking(UBlueprint* BP)
+{
+    auto G = RecapFunction(BP, TEXT("RankHubSources"));
+    G.Array(TEXT("Array_Clear"), TEXT("HubOrder"));
+    auto* Count = G.Length(TEXT("SourceNames"));
+    auto* Total = G.Calc(TEXT("Add_FloatFloat"), G.Get(TEXT("SnapshotHp")), G.Get(TEXT("SnapshotShield")));
+    auto* Overflow = G.Calc(TEXT("Greater_IntInt"), Count, FString::FromInt(DetailRows));
+    auto* Fold = G.Calc(TEXT("BooleanAND"), Overflow, Not(G, G.Get(TEXT("HubAll"))));
+    auto* Scroll = G.Calc(TEXT("BooleanAND"), Overflow, G.Get(TEXT("HubAll")));
+    const auto Toggle = [&](const TCHAR* Key, Pin* Enabled, const TCHAR* Visibility) {
+        G.If(Enabled, [&] { ScreenShow(G, Key, Visibility); }, [&] { ScreenShow(G, Key, TEXT("Collapsed")); });
+    };
+    Toggle(TEXT("ExpandBox"), Fold, TEXT("SelfHitTestInvisible"));
+    Toggle(TEXT("CollapseBox"), Scroll, TEXT("SelfHitTestInvisible"));
+    Toggle(TEXT("ListScroll"), Scroll, TEXT("Visible"));
+    ScreenText(G, TEXT("ShowAll"), LocalText(G, TEXT("+  Show all"), TEXT("+  展开全部")));
+    ScreenText(G, TEXT("ShowLess"), LocalText(G, TEXT("−  Show less"), TEXT("−  收起")));
+    G.Set(TEXT("SortTotals"), G.Get(TEXT("SourceTotals")));
+    G.Set(TEXT("Remaining"), Total);
+    G.Set(TEXT("RemainingShare"), TEXT("100"));
+    auto* Last = G.Value(Math::StaticClass(), TEXT("SelectInt"),
+                         {{TEXT("A"), FString::FromInt(DetailRows - 1)}, {TEXT("B"), G.Last(TEXT("SourceNames"))}, {TEXT("bPickA"), Fold}});
+    G.Loop(TEXT("0"), Last, [&](Pin* Rank) {
+        auto* Final = G.Calc(TEXT("EqualEqual_IntInt"), Rank, Last);
+        G.If(G.Calc(TEXT("BooleanAND"), Fold, Final), [&] {
+            Append(G, TEXT("HubOrder"), TEXT("-1"));
+            G.Set(TEXT("RowColor"), OtherColor.ToString());
+        }, [&] {
+            NextSource(G);
+            Append(G, TEXT("HubOrder"), G.Get(TEXT("DrawIndex")));
+        });
+        auto* End = G.Calc(TEXT("Multiply_FloatFloat"), TEXT("360"),
+                           G.Calc(TEXT("Subtract_FloatFloat"), TEXT("1"), G.Calc(TEXT("Divide_FloatFloat"), G.Get(TEXT("Remaining")), Total)));
+        auto* Angle = PickNumber(G, Final, TEXT("360"), End);
+        HubArc(G, Rank, Angle, true);
+        HubArc(G, Rank, Angle, false);
+    });
+    G.Loop(G.Length(TEXT("HubOrder")), G.Last(TEXT("HubLeft")), [&](Pin* Extra) {
+        for (auto* Pool : {TEXT("HubLeft"), TEXT("HubRight")})
+            G.Call(UWidget::StaticClass(), TEXT("SetVisibility"), {{TEXT("InVisibility"), TEXT("Collapsed")}}, G.At(Pool, Extra));
+    });
+    G.Local(TEXT("RefreshHubRows"));
 }
 
 void HubSummary(FRecapGraph& G)
@@ -343,7 +474,7 @@ void HubSummary(FRecapGraph& G)
     auto* Info = Join(G, Read(TEXT("LastHitLabel")), Join(G, TEXT("   "), Read(TEXT("LastHit"))));
     ScreenText(G, TEXT("Context"), PickText(G, G.Calc(TEXT("EqualEqual_FloatFloat"), Duration, G.Get(TEXT("MissionSpan"))), TEXT(""), Info));
     auto* Count = G.Length(TEXT("DisplayIds"));
-    auto* Height = G.Calc(TEXT("FMin"), TEXT("48"), G.Calc(TEXT("Divide_FloatFloat"), TEXT("184"), G.Calc(TEXT("FMax"), Count, TEXT("1"))));
+    auto* Height = G.Calc(TEXT("FMin"), TEXT("48"), G.Calc(TEXT("Divide_FloatFloat"), TEXT("196"), G.Calc(TEXT("FMax"), Count, TEXT("1"))));
     for (int i = 0; i < DetailRows; ++i)
     {
         auto Band = RowName(TEXT("Band"), i);

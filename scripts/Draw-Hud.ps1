@@ -220,6 +220,11 @@ Write-RecapTexture 'T_Hub' 1080 96 {
     }
     Add-RecapPolygon $gold @(189,59,201,59,195,66)
     Add-RecapPolygon $gold @(217,55,222,55,231,63,222,71,217,71,225,63)
+    Add-RecapPolygon $gold @(263,55,258,55,249,63,258,71,263,71,255,63)
+    $reset = [Pen]::new($gold,2.6)
+    $graphics.DrawArc($reset,276,54,18,18,216,290)
+    $reset.Dispose()
+    Add-RecapPolygon $gold @(275,52,275,62,285,62)
 }
 
 & "$PSScriptRoot/Draw-Badges.ps1"

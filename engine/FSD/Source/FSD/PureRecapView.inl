@@ -567,7 +567,23 @@ void SetLegend(FRecapGraph& G, int32 Index, Pin* Total)
 }
 
 void ScreenShow(FRecapGraph& G, const TCHAR* Name, const TCHAR* Visibility);
-void HubRow(FRecapGraph& G, int32 Index, Pin* Total);
+Pin* LastHubOffset(FRecapGraph& G);
+// Use the same amount order, tie handling and pre-apportioned shares on both surfaces.
+void NextSource(FRecapGraph& G)
+{
+    auto* Max = G.Call(Math::StaticClass(), TEXT("MaxOfFloatArray"), {{TEXT("FloatArray"), G.Get(TEXT("SortTotals"))}});
+    G.Set(TEXT("DrawIndex"), Port(Max, TEXT("IndexOfMaxValue")));
+    auto* Key = G.Get(TEXT("DrawIndex"));
+    G.Set(TEXT("RowName"), G.At(TEXT("SourceNames"), Key));
+    G.Set(TEXT("ToneIndex"), PaletteIndex(G, G.Get(TEXT("RowName"))));
+    G.Set(TEXT("RowName"), G.At(TEXT("PaletteLabels"), G.Get(TEXT("ToneIndex"))));
+    G.Set(TEXT("RowColor"), G.At(TEXT("PaletteColors"), G.Get(TEXT("ToneIndex"))));
+    G.Set(TEXT("RowShare"), G.At(TEXT("Shares"), Key));
+    G.Set(TEXT("RowAmount"), G.At(TEXT("SortTotals"), Key));
+    G.Put(TEXT("SortTotals"), Key, TEXT("-1"));
+    G.Set(TEXT("Remaining"), G.Calc(TEXT("Subtract_FloatFloat"), G.Get(TEXT("Remaining")), G.Get(TEXT("RowAmount"))));
+    G.Set(TEXT("RemainingShare"), G.Calc(TEXT("Subtract_IntInt"), G.Get(TEXT("RemainingShare")), G.Get(TEXT("RowShare"))));
+}
 void HubSummary(FRecapGraph& G);
 
 // Partition the tail once for Other, then continue with the individually colored detail rows.
@@ -585,25 +601,10 @@ void SetSourceRow(FRecapGraph& G, int32 Index, Pin* Total)
         };
         if (Index == 3)
         {
-            G.If(Not(G, G.Get(TEXT("HubReview"))), [&] {
-                Combine(LocalText(G, TEXT("Other"), TEXT("其他")));
-                SetLegend(G, Index, Total);
-            });
+            Combine(LocalText(G, TEXT("Other"), TEXT("其他")));
+            SetLegend(G, Index, Total);
         }
-        const auto Largest = [&] {
-            auto* Max = G.Call(Math::StaticClass(), TEXT("MaxOfFloatArray"), {{TEXT("FloatArray"), G.Get(TEXT("SortTotals"))}});
-            G.Set(TEXT("DrawIndex"), Port(Max, TEXT("IndexOfMaxValue")));
-            auto* Key = G.Get(TEXT("DrawIndex"));
-            G.Set(TEXT("RowName"), G.At(TEXT("SourceNames"), Key));
-            G.Set(TEXT("ToneIndex"), PaletteIndex(G, G.Get(TEXT("RowName"))));
-            G.Set(TEXT("RowName"), G.At(TEXT("PaletteLabels"), G.Get(TEXT("ToneIndex"))));
-            G.Set(TEXT("RowColor"), G.At(TEXT("PaletteColors"), G.Get(TEXT("ToneIndex"))));
-            G.Set(TEXT("RowShare"), G.At(TEXT("Shares"), Key));
-            G.Set(TEXT("RowAmount"), G.At(TEXT("SortTotals"), Key));
-            G.Put(TEXT("SortTotals"), Key, TEXT("-1"));
-            G.Set(TEXT("Remaining"), G.Calc(TEXT("Subtract_FloatFloat"), G.Get(TEXT("Remaining")), G.Get(TEXT("RowAmount"))));
-            G.Set(TEXT("RemainingShare"), G.Calc(TEXT("Subtract_IntInt"), G.Get(TEXT("RemainingShare")), G.Get(TEXT("RowShare"))));
-        };
+        const auto Largest = [&] { NextSource(G); };
         if (Index == DetailRows - 1)
         {
             auto* More = G.Calc(TEXT("Greater_IntInt"), G.Length(TEXT("SourceNames")), FString::FromInt(DetailRows));
@@ -611,18 +612,16 @@ void SetSourceRow(FRecapGraph& G, int32 Index, Pin* Total)
         }
         else Largest();
         Append(G, TEXT("DisplayIds"), G.Get(TEXT("ToneIndex")));
-        G.If(G.Get(TEXT("HubReview")), [&] { HubRow(G, Index, Total); }, [&] {
-            G.If(G.Get(TEXT("Expanded")), [&] {
-                G.Call(UWidget::StaticClass(), TEXT("SetVisibility"), {{TEXT("InVisibility"), TEXT("Visible")}},
-                    G.Get(*RowName(TEXT("Drill"), Index)));
-                if (Index >= 3)
-                {
-                    SetLegendLine(G, Index, Total, true);
-                    Visible(G, *Row, true, true);
-                }
-            }, [&] { Visible(G, *RowName(TEXT("Drill"), Index), false); });
-            if (Index < 3) SetLegend(G, Index, Total);
-        });
+        G.If(G.Get(TEXT("Expanded")), [&] {
+            G.Call(UWidget::StaticClass(), TEXT("SetVisibility"), {{TEXT("InVisibility"), TEXT("Visible")}},
+                G.Get(*RowName(TEXT("Drill"), Index)));
+            if (Index >= 3)
+            {
+                SetLegendLine(G, Index, Total, true);
+                Visible(G, *Row, true, true);
+            }
+        }, [&] { Visible(G, *RowName(TEXT("Drill"), Index), false); });
+        if (Index < 3) SetLegend(G, Index, Total);
     }, [&] {
         if (Index >= 3) Visible(G, *Row, false);
         if (Index < 4)
@@ -665,11 +664,13 @@ void Render(UBlueprint* BP)
         Label(G, TEXT("NoHits"), LocalText(G, TEXT("No damage recorded"), TEXT("暂无承伤记录")));
         Visible(G, TEXT("SourceRing"), false);
     });
-    G.Array(TEXT("Array_Clear"), TEXT("DisplayIds"));
-    G.Set(TEXT("SortTotals"), G.Get(TEXT("SourceTotals")));
-    G.Set(TEXT("Remaining"), Total);
-    G.Set(TEXT("RemainingShare"), TEXT("100"));
-    for (int32 Index = 0; Index < DetailRows; ++Index) SetSourceRow(G, Index, Total);
+    G.If(G.Get(TEXT("HubReview")), [&] { G.Local(TEXT("RankHubSources")); }, [&] {
+        G.Array(TEXT("Array_Clear"), TEXT("DisplayIds"));
+        G.Set(TEXT("SortTotals"), G.Get(TEXT("SourceTotals")));
+        G.Set(TEXT("Remaining"), Total);
+        G.Set(TEXT("RemainingShare"), TEXT("100"));
+        for (int32 Index = 0; Index < DetailRows; ++Index) SetSourceRow(G, Index, Total);
+    });
     Label(G, TEXT("HealthPool"), Number(G, G.Get(TEXT("SnapshotHp"))));
     Label(G, TEXT("ShieldPool"), Number(G, G.Get(TEXT("SnapshotShield"))));
     G.If(G.Get(TEXT("Expanded")), [&] {

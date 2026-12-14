@@ -127,6 +127,12 @@ void AddWidgetMembers(UBlueprint* BP)
         Member(Field, RecapType(K2::PC_Struct, TBaseStructure<FVector>::Get(), true));
     for (auto* Field : {TEXT("PairEnds"), TEXT("DisplayIds")})
         Member(Field, RecapType(K2::PC_Int, nullptr, true));
+    // Hub-only presentation state. None of these fields belong in a save slot.
+    Member(TEXT("HubAll"), RecapType(K2::PC_Boolean));
+    Member(TEXT("HubOffset"), RecapType(K2::PC_Int));
+    Member(TEXT("HubOrder"), RecapType(K2::PC_Int, nullptr, true));
+    for (auto* Field : {TEXT("HubLeft"), TEXT("HubRight")})
+        Member(Field, RecapType(K2::PC_Object, UImage::StaticClass(), true));
     for (auto* Field : {TEXT("FocusName")})
         Member(Field, RecapType(K2::PC_String));
     for (auto* Field : {TEXT("BurstStart"), TEXT("LastLoss"), TEXT("RefilledAt"), TEXT("AutoStart")})
@@ -248,7 +254,7 @@ UClass* MakeWidget()
         UWidgetBlueprint::StaticClass(), UWidgetBlueprintGeneratedClass::StaticClass(), TEXT("DownedRecap")));
     auto* Prefs = MakePrefs();
     MakeTree(BP);
-    ScreenClass = MakeHubCanvas(BP->WidgetTree);
+    ScreenClass = MakeHubCanvas();
     check(FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("HubScreen"), RecapType(K2::PC_Object, ScreenClass)));
     AddWidgetMembers(BP);
     auto* Archive = MakeArchive(BP);
@@ -296,6 +302,10 @@ UClass* MakeWidget()
     InspectCell(BP);
     RecapSummary(BP);
     AdvancePlay(BP);
+    CompileRecap(BP);
+    HubWindow(BP);
+    CompileRecap(BP);
+    HubRanking(BP);
     CompileRecap(BP);
     Render(BP);
     CompileRecap(BP);

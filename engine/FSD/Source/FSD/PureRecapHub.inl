@@ -15,6 +15,30 @@ void MoveInto(FRecapGraph& G, Pin* Item, Pin* Dock)
 // Space Rig mode has the same three stored values as the standalone cycle button.
 void HubChoices(UBlueprint* BP)
 {
+    for (bool Expand : {true, false})
+    {
+        auto G = RecapFunction(BP, Expand ? TEXT("ShowHubRows") : TEXT("FoldHubRows"));
+        G.Set(TEXT("HubAll"), Expand ? TEXT("true") : TEXT("false"));
+        // Reveal the first previously hidden item as soon as the list opens.
+        G.Set(TEXT("HubOffset"), FString::FromInt(Expand ? DetailRows - 1 : 0));
+        G.Local(TEXT("RankHubSources"));
+    }
+    auto Scroll = RecapFunction(BP, TEXT("ScrollHubRows"), {{TEXT("Value"), RecapType(K2::PC_Float)}});
+    auto* At = Scroll.Calc(TEXT("Subtract_FloatFloat"), TEXT("1"), RecapInput(Scroll, TEXT("Value")));
+    auto* Index = Scroll.Calc(TEXT("Round"), Scroll.Calc(TEXT("Multiply_FloatFloat"), At, LastHubOffset(Scroll)));
+    Scroll.If(Scroll.Calc(TEXT("NotEqual_IntInt"), Index, Scroll.Get(TEXT("HubOffset"))), [&] {
+        Scroll.Set(TEXT("HubOffset"), Index);
+        Scroll.Local(TEXT("RefreshHubRows"));
+    });
+    for (bool Size : {true, false})
+    {
+        auto G = RecapFunction(BP, Size ? TEXT("IncreaseHubScale") : TEXT("IncreaseHubOpacity"));
+        auto* Mode = Size ? TEXT("ScaleMode") : TEXT("FadeMode");
+        // The original cycle goes 100 -> 85 -> 110 (or 70). Traverse it backwards for the right arrow.
+        G.Set(Mode, G.Calc(TEXT("Percent_IntInt"), G.Calc(TEXT("Add_IntInt"), G.Get(Mode), TEXT("2")), TEXT("3")));
+        G.Local(TEXT("PositionPanel"));
+        G.Local(TEXT("SavePrefs"));
+    }
     for (int i = 0; i < 3; ++i)
     {
         auto G = RecapFunction(BP, *RowName(TEXT("ChooseRig"), i));
@@ -40,6 +64,9 @@ void EnsureScreen(FRecapGraph& G)
         };
         for (int i = 0; i < DetailRows; ++i)
             Click(*RowName(TEXT("Drill"), i), *RowName(TEXT("FilterRow"), i));
+        Click(TEXT("ExpandList"), TEXT("ShowHubRows"));
+        Click(TEXT("CollapseList"), TEXT("FoldHubRows"));
+        BindControl(G, TEXT("ListScroll"), TEXT("ScrollHubRows"), USlider::StaticClass(), TEXT("OnValueChanged"), true);
         Click(TEXT("ModeButton"), TEXT("ToggleMode"));
         Click(TEXT("Short"), TEXT("ShortRange"));
         Click(TEXT("Wide"), TEXT("WideRange"));
@@ -54,8 +81,13 @@ void EnsureScreen(FRecapGraph& G)
         Click(TEXT("PlayButton"), TEXT("TogglePlay"));
         Click(TEXT("RateButton"), TEXT("ChangeRate"));
         Click(TEXT("MoveHud"), TEXT("GrabPanel"));
-        for (auto* Key : {TEXT("DockHud"), TEXT("ScaleHud"), TEXT("FadeHud"), TEXT("ToneHud")})
-            Click(Key, *(FString(TEXT("Change")) + Key));
+        Click(TEXT("DockHud"), TEXT("ChangeDockHud"));
+        Click(TEXT("PrevScaleHud"), TEXT("ChangeScaleHud"));
+        Click(TEXT("PrevFadeHud"), TEXT("ChangeFadeHud"));
+        Click(TEXT("PrevToneHud"), TEXT("ChangeToneHud"));
+        Click(TEXT("ScaleHud"), TEXT("IncreaseHubScale"));
+        Click(TEXT("FadeHud"), TEXT("IncreaseHubOpacity"));
+        Click(TEXT("ToneHud"), TEXT("ChangeToneHud"));
         Click(TEXT("ResetKeys"), TEXT("DefaultKeys"));
         for (int i = 0; i < 3; ++i)
             Click(*RowName(TEXT("Choice"), i), *RowName(TEXT("ChooseRig"), i));
@@ -85,6 +117,8 @@ void EmbedReview(UBlueprint* BP)
         if (Review)
         {
             HideReview(Open);
+            Open.Set(TEXT("HubOffset"), TEXT("0"));
+            Open.Set(TEXT("HubAll"), TEXT("false"));
             MoveInto(Open, Open.Self(), Dock);
             MoveInto(Open, Open.Get(TEXT("HubScreen")), Open.Get(TEXT("Spread")));
             MoveInto(Open, Open.Get(TEXT("PlotLayer")), ScreenItem(Open, TEXT("ChartDock")));
