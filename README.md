@@ -3,29 +3,29 @@
 
 ![Damage Recap compact HUD showing damage sources and the final hit](docs/cover.jpg)
 
-**Review the damage you took at any point in a Deep Rock Galactic mission.** Press **F7** to inspect an interval while alive, revisit a down or play back your damage history on the Space Rig. Only the player viewing the recap needs the mod.
+**Review the damage you took at any point in a Deep Rock Galactic mission.** Press **F7** (**F8** with EMM) to inspect an interval while alive, revisit a down or play back your damage history on the Space Rig. Only the player viewing the recap needs the mod.
 
-**整局承伤，随时复盘。** 存活时按 **F7** 查看任意时段，倒地时自动显示前 **8 秒** 的伤害来源和最后一击。回到太空站后，进入下一座洞穴前仍能查看上局。只需自己安装。
+**整局承伤，随时复盘。** 存活时按 **F7**（安装 EMM 时为 **F8**）查看任意时段，倒地时自动显示前 **8 秒** 的伤害来源和最后一击。回到太空站后，进入下一座洞穴前仍能查看上局。只需自己安装。
 
 [mod.io](https://mod.io/g/drg/m/damage-recap) · [GitHub Releases](https://github.com/LostPatrol/DamageRecap/releases) · [动画演示 / Animated guide](docs/overview.md)
 
 ## Quick start / 快速上手
 
-> **1.2.1 test build** · With [EMM](https://mod.io/g/drg/m/elytras-mod-manager) installed, press **F7** for EMM and **F8** for the standalone recap by default. In EMM or Mod Hub, select **Damage Recap → Settings** to rebind keys. **Last Mission** appears on the Space Rig once you have a record.
+> **1.2.1** · With [EMM](https://mod.io/g/drg/m/elytras-mod-manager) installed, press **F7** for EMM and **F8** for the standalone recap by default. In EMM or Mod Hub, select **Damage Recap → Settings** to rebind keys. **Last Mission** appears on the Space Rig once you have a record.
 >
-> **1.2.1 测试版** · 安装 [EMM](https://mod.io/g/drg/m/elytras-mod-manager) 时默认用 **F7** 打开 EMM、**F8** 打开独立复盘。可在 EMM 或 Mod Hub 的 **Damage Recap → Settings** 改键。空间站有上局记录时才显示 **Last Mission**。
+> **1.2.1** · 安装 [EMM](https://mod.io/g/drg/m/elytras-mod-manager) 时默认用 **F7** 打开 EMM、**F8** 打开独立复盘。可在 EMM 或 Mod Hub 的 **Damage Recap → Settings** 改键。空间站有上局记录时才显示 **Last Mission**。
 
 | Action / 操作 | English | 中文 |
 | --- | --- | --- |
-| **F7** | Open or close details. Reopen while alive to refresh the snapshot. | 打开或关闭详情。存活时重新打开可刷新快照。 |
+| **F7** / **F8** (EMM) | Open or close details. Reopen while alive to refresh the snapshot. | 打开或关闭详情。存活时重新打开可刷新快照。 |
 | **Left Alt** + **Source ⇄** | Switch between sources and damage types without changing the interval. | 按住左 Alt 点击「来源」或「类型」，保留选区切换分组。 |
 | **Left Alt** + **8s** | Open the timeline. Drag either end to select a range, drag the middle to pan, or scroll to zoom. | 按住左 Alt 点击时间。拖动两端选择区间，拖动中间平移，滚轮缩放。 |
 | **Vitals** / **Play** | See health and shields or replay the selected data at 0.5×, 1× or 2×. | 查看血盾曲线，或以 0.5×、1×、2× 回放所选数据。 |
-| **Last Mission** | Back on the rig, press F7 to review your last mission until the next cave loads. | 回到太空站后按 F7 查看「上局复盘」，进入下一次任务时清除。 |
+| **Last Mission** | Back on the rig, press the recap key to review your last mission until the next cave loads. | 回到太空站后按复盘键查看「上局复盘」，进入下一次任务时清除。 |
 
-In **1.2**, open **HUD** in the expanded view to change either default key or reset both. The Space Rig tab can be **Auto**, **Always** or **Hidden**. Auto hides it when the optional **Mod Hub → Damage Recap → Last Mission** page is available. This page opens the full timeline and accepts mouse input directly. Your shortcut still works when the tab is hidden.
+In **1.2**, open **HUD** in the expanded view to change either default key or reset both. The Space Rig tab can be **Auto**, **Always** or **Hidden**. Auto hides it when the **Damage Recap → Last Mission** page in Mod Hub or EMM is available. This page opens the full timeline and accepts mouse input directly. Your shortcut still works when the tab is hidden.
 
-**1.2 版**可在详情的「设置」里修改复盘键和按住交互键，也可以重置按键。空间站入口可选「自动」「始终显示」「始终隐藏」。自动模式在 **Mod Hub → Damage Recap → Last Mission** 可用时隐藏悬浮入口。该页直接显示整局详情，可直接使用鼠标。隐藏入口后仍能按快捷键复盘。
+**1.2 版**可在详情的「设置」里修改复盘键和按住交互键，也可以重置按键。空间站入口可选「自动」「始终显示」「始终隐藏」。自动模式在 Mod Hub 或 EMM 的 **Damage Recap → Last Mission** 可用时隐藏悬浮入口。该页直接显示整局详情，可直接使用鼠标。隐藏入口后仍能按快捷键复盘。
 
 <img src="docs/range-en.gif" width="44%" alt="Select a time range and switch from sources to damage types"> <img src="docs/range.gif" width="44%" alt="调整时间区间，按来源或类型复盘">
 
