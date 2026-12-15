@@ -6,7 +6,7 @@ const TCHAR* const PrefPath = TEXT("/Game/DownedRecapPak/BP_RecapSettings");
 const TCHAR* const PrefSlot = TEXT("LostPatrol_DownedRecap_HUD_1");
 // Copy only durable user choices, never transient input state.
 const TCHAR* const PrefFields[] = {TEXT("OffsetX"), TEXT("OffsetY"), TEXT("ScaleMode"), TEXT("FadeMode"),
-    TEXT("HighContrast"), TEXT("RigMode"), TEXT("HotKey"), TEXT("InteractKey")};
+    TEXT("HighContrast"), TEXT("RigMode"), TEXT("HotKey"), TEXT("InteractKey"), TEXT("OwnOpen")};
 
 // Compare physical keys independently of the user's display language.
 Pin* SameKey(FRecapGraph& G, Pin* Key, FRecapArg Other)
@@ -94,6 +94,16 @@ UClass* MakePrefs()
     return Data->GeneratedClass;
 }
 
+// Avoid EMM's default F7 without changing saved custom bindings or other installations.
+void DefaultOpenKey(FRecapGraph& G)
+{
+    G.Set(TEXT("HotKey"), OpenKey);
+    G.If(G.Get(TEXT("EmmPresent")), [&] {
+        G.Set(TEXT("HotKey"), TEXT("F8"));
+        G.If(SameKey(G, G.Get(TEXT("InteractKey")), TEXT("F8")), [&] { G.Set(TEXT("HotKey"), TEXT("F9")); });
+    });
+}
+
 // Load once on widget creation. Missing settings leave the original layout intact.
 void ReadPrefs(UBlueprint* BP, UClass* Class)
 {
@@ -105,6 +115,9 @@ void ReadPrefs(UBlueprint* BP, UClass* Class)
             for (auto* Key : PrefFields) G.Set(Key, G.Get(Key, Data, Class));
         });
     });
+    // 1.2.0 saves have no OwnOpen flag. Preserve any non-default open key.
+    G.If(Not(G, SameKey(G, G.Get(TEXT("HotKey")), OpenKey)), [&] { G.Set(TEXT("OwnOpen"), TEXT("true")); });
+    G.If(Not(G, G.Get(TEXT("OwnOpen"))), [&] { DefaultOpenKey(G); });
     G.Set(TEXT("Chinese"), UsesChinese(G));
     G.Local(TEXT("KeyLabels"));
     G.Local(TEXT("RefreshTab"));
@@ -129,12 +142,15 @@ void KeyControls(UBlueprint* BP)
             Conflict = G.Calc(TEXT("BooleanOR"), Conflict, SameKey(G, Key, Reserved));
         G.If(G.Calc(TEXT("BooleanOR"), Not(G, Valid), Conflict), [&] { G.Local(TEXT("KeyLabels")); G.Return(); });
         G.Set(Hold ? TEXT("InteractKey") : TEXT("HotKey"), Key);
+        if (!Hold) G.Set(TEXT("OwnOpen"), TEXT("true"));
+        else G.If(SameKey(G, Key, OpenKey), [&] { G.Set(TEXT("OwnOpen"), TEXT("true")); });
         G.Local(TEXT("SavePrefs"));
         G.Local(TEXT("KeyLabels"));
     }
     auto Reset = RecapFunction(BP, TEXT("DefaultKeys"));
-    Reset.Set(TEXT("HotKey"), OpenKey);
     Reset.Set(TEXT("InteractKey"), CursorKey);
+    Reset.Set(TEXT("OwnOpen"), TEXT("false"));
+    DefaultOpenKey(Reset);
     Reset.Local(TEXT("KeyLabels"));
     Reset.Local(TEXT("SavePrefs"));
     auto Mode = RecapFunction(BP, TEXT("CycleRigMode"));
@@ -153,6 +169,7 @@ void SavePrefs(UBlueprint* BP, UClass* Class)
     auto* Data = G.Cast(Port(Node, TEXT("ReturnValue")), Class);
     G.If(G.Valid(Data), [&] {
         for (auto* Key : PrefFields) G.Set(Key, G.Get(Key), Data, Class);
+        G.If(Not(G, G.Get(TEXT("OwnOpen"))), [&] { G.Set(TEXT("HotKey"), OpenKey, Data, Class); });
         G.Call(Gameplay::StaticClass(), TEXT("SaveGameToSlot"), {{TEXT("SaveGameObject"), Data}, {TEXT("SlotName"), PrefSlot}});
     });
 }

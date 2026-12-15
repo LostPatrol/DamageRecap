@@ -11,6 +11,10 @@
 
 ## Quick start / 快速上手
 
+> **1.2.1 test build** · With [EMM](https://mod.io/g/drg/m/elytras-mod-manager) installed, press **F7** for EMM and **F8** for the standalone recap by default. In EMM or Mod Hub, select **Damage Recap → Settings** to rebind keys. **Last Mission** appears on the Space Rig once you have a record.
+>
+> **1.2.1 测试版** · 安装 [EMM](https://mod.io/g/drg/m/elytras-mod-manager) 时默认用 **F7** 打开 EMM、**F8** 打开独立复盘。可在 EMM 或 Mod Hub 的 **Damage Recap → Settings** 改键。空间站有上局记录时才显示 **Last Mission**。
+
 | Action / 操作 | English | 中文 |
 | --- | --- | --- |
 | **F7** | Open or close details. Reopen while alive to refresh the snapshot. | 打开或关闭详情。存活时重新打开可刷新快照。 |

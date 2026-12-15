@@ -504,8 +504,8 @@ void ScreenOptions(FRecapGraph& G, Pin* Zoom, Pin* Opacity)
     Set(TEXT("ResetKeysText"), TEXT("Reset keys"), TEXT("重置按键"));
     Set(TEXT("StationSection"), TEXT("SPACE RIG"), TEXT("空间站"));
     Set(TEXT("TabTitle"), TEXT("Last Mission shortcut"), TEXT("上局复盘悬浮入口"));
-    Set(TEXT("SettingsHelp"), TEXT("Auto hides the shortcut when Last Mission is available in Mod Hub."),
-        TEXT("自动模式下，可在 Mod Hub 内查看上局复盘时隐藏悬浮入口。"));
+    Set(TEXT("SettingsHelp"), TEXT("Auto hides the shortcut when Last Mission is available in Mod Hub or EMM."),
+        TEXT("自动模式下，可在 Mod Hub 或 EMM 查看上局复盘时隐藏悬浮入口。"));
     Set(TEXT("Option0"), TEXT("Auto"), TEXT("自动"));
     Set(TEXT("Option1"), TEXT("Always"), TEXT("始终显示"));
     Set(TEXT("Option2"), TEXT("Hidden"), TEXT("始终隐藏"));

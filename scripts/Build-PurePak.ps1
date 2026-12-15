@@ -11,7 +11,7 @@ function Write-PurePackage($PakPath) {
     $dist = Join-Path $root 'dist'
     $null = New-Item -ItemType Directory -Path $dist -Force
     # Rename the package only. Keep the asset paths stable for saved HUD preferences.
-    $output = Join-Path $dist 'DamageRecap-1.2.0.zip'
+    $output = Join-Path $dist 'DamageRecap-1.2.1-test.1.zip'
     $staged = Join-Path $dist ([IO.Path]::GetRandomFileName())
     try {
         $archive = [IO.Compression.ZipFile]::Open($staged, [IO.Compression.ZipArchiveMode]::Create)

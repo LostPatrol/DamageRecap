@@ -148,6 +148,8 @@ void AddWidgetMembers(UBlueprint* BP)
     for (auto* Field : {TEXT("StateText")})
         Member(Field, RecapType(K2::PC_String));
     Member(TEXT("HotKey"), RecapType(K2::PC_Struct, FKey::StaticStruct()), OpenKey);
+    Member(TEXT("EmmPresent"), RecapType(K2::PC_Boolean));
+    Member(TEXT("OwnOpen"), RecapType(K2::PC_Boolean));
     Member(TEXT("InteractKey"), RecapType(K2::PC_Struct, FKey::StaticStruct()), CursorKey);
     Member(TEXT("RigMode"), RecapType(K2::PC_Int));
     for (auto* Field : {TEXT("HubReady"), TEXT("HubActive"), TEXT("HubReview"), TEXT("BlockInput"),
@@ -407,6 +409,8 @@ UClass* MakeLoader(UClass* WidgetClass, bool Rig)
         BPTYPE_Normal, UBlueprint::StaticClass(), UBlueprintGeneratedClass::StaticClass(), TEXT("DownedRecap"));
     check(FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RecapView"), RecapType(K2::PC_Object, WidgetClass)));
     check(FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("HubClass"), RecapType(K2::PC_Class, AActor::StaticClass())));
+    check(FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("EmmPresent"), RecapType(K2::PC_Boolean)));
+    check(FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("Registrar"), RecapType(K2::PC_Object, AActor::StaticClass())));
     check(FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("RecapCursorOwner"), RecapType(K2::PC_Object, APlayerController::StaticClass())));
     CompileRecap(BP);
     ReleaseRecapCursor(BP);
@@ -426,7 +430,10 @@ UClass* MakeLoader(UClass* WidgetClass, bool Rig)
                     G.Call(WidgetClass, TEXT("RestoreMission"), {}, G.Get(TEXT("RecapView")));
                 });
             }
+            G.Set(TEXT("EmmPresent"), G.Get(TEXT("EmmPresent")), G.Get(TEXT("RecapView")), WidgetClass);
             G.Call(WidgetClass, TEXT("BindDetails"), {}, G.Get(TEXT("RecapView")));
+            // EMM discovers IHubMod actors itself, including when no Mod Hub actor exists.
+            G.If(G.Get(TEXT("EmmPresent")), [&] { G.Local(TEXT("RegisterRecapPages")); });
             if (Rig) G.If(Not(G, G.Get(TEXT("Archived"), G.Get(TEXT("RecapView")), WidgetClass)), [&] { G.Return(); });
             G.Call(AActor::StaticClass(), TEXT("EnableInput"), {{TEXT("PlayerController"), Player}}, G.Self());
             if (!Rig) G.Call(WidgetClass, TEXT("SampleRecap"), {{TEXT("Owning"), Player}}, G.Get(TEXT("RecapView")));
@@ -466,6 +473,9 @@ UClass* MakeLoader(UClass* WidgetClass, bool Rig)
     });
     Advance.Local(TEXT("SyncRecapCursor"), {{TEXT("Owner"), Owner}});
     auto Start = Override(BP, AActor::StaticClass(), TEXT("ReceiveBeginPlay"));
+    auto* Emm = LoadHubActor(Start, Rig ? TEXT("/Game/_ElytrasMods/Manager/Core/InitSpacerig.InitSpacerig_C")
+                                        : TEXT("/Game/_ElytrasMods/Manager/Core/InitCave.InitCave_C"));
+    Start.Set(TEXT("EmmPresent"), Start.Value(System::StaticClass(), TEXT("IsValidClass"), {{TEXT("Class"), Emm}}));
     Start.Set(TEXT("HubClass"), LoadHubActor(Start, TEXT("/Game/ModHub/Mod_ModHub.Mod_ModHub_C")));
     auto* HasHub = Start.Value(System::StaticClass(), TEXT("IsValidClass"), {{TEXT("Class"), Start.Get(TEXT("HubClass"))}});
     Start.If(HasHub, [&] {
@@ -479,7 +489,7 @@ UClass* MakeLoader(UClass* WidgetClass, bool Rig)
              {TEXT("Time"), SampleInterval}, {TEXT("bLooping"), TEXT("true")}});
     };
     auto* Exists = Start.Value(Gameplay::StaticClass(), TEXT("DoesSaveGameExist"), {{TEXT("SlotName"), ArchiveSlot}});
-    if (Rig) Start.If(Start.Calc(TEXT("BooleanOR"), Exists, HasHub), Begin);
+    if (Rig) Start.If(Start.Calc(TEXT("BooleanOR"), Exists, Start.Calc(TEXT("BooleanOR"), HasHub, Start.Get(TEXT("EmmPresent")))), Begin);
     else
     {
         Start.If(Exists, [&] {

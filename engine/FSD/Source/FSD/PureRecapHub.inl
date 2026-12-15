@@ -223,15 +223,11 @@ Pin* LoadHubActor(FRecapGraph& G, const TCHAR* Path)
     return Class->GetCastResultPin();
 }
 
-// Only a running framework can create the local registrar. No network registration is involved.
-void HubDiscovery(UBlueprint* BP)
+// Both managers discover the same IHubMod. Only Mod Hub needs an explicit refresh.
+void RegisterRecapPages(UBlueprint* BP)
 {
-    auto G = RecapFunction(BP, TEXT("FindRecapHub"));
-    auto* Class = G.Get(TEXT("HubClass"));
-    auto* Hub = G.Value(Gameplay::StaticClass(), TEXT("GetActorOfClass"), {{TEXT("ActorClass"), Class}});
-    G.If(Not(G, G.Valid(Hub)), [&] { G.Return(); });
-    G.If(Not(G, G.Valid(G.Get(TEXT("RecapView")))), [&] { G.Return(); });
-    G.Call(System::StaticClass(), TEXT("K2_ClearTimer"), {{TEXT("Object"), G.Self()}, {TEXT("FunctionName"), TEXT("FindRecapHub")}});
+    auto G = RecapFunction(BP, TEXT("RegisterRecapPages"));
+    G.If(G.Valid(G.Get(TEXT("Registrar"))), [&] { G.Return(); });
     auto* Type = LoadHubActor(G, TEXT("/Game/DownedRecapPak/BP_RecapHub.BP_RecapHub_C"));
     G.If(Not(G, G.Value(System::StaticClass(), TEXT("IsValidClass"), {{TEXT("Class"), Type}})), [&] { G.Return(); });
     auto* Transform = G.Value(Math::StaticClass(), TEXT("MakeTransform"));
@@ -239,10 +235,22 @@ void HubDiscovery(UBlueprint* BP)
         {{TEXT("ActorClass"), Type}, {TEXT("SpawnTransform"), Transform}, {TEXT("CollisionHandlingOverride"), TEXT("AlwaysSpawn")}, {TEXT("Owner"), G.Self()}});
     G.If(G.Valid(Spawn), [&] {
         G.Call(Gameplay::StaticClass(), TEXT("FinishSpawningActor"), {{TEXT("Actor"), Spawn}, {TEXT("SpawnTransform"), Transform}});
-        for (bool Refresh : {false,true})
-            G.Call(System::StaticClass(), TEXT("K2_SetTimer"), {{TEXT("Object"), Hub}, {TEXT("FunctionName"), Refresh ? TEXT("RefreshPages") : TEXT("SearchForMods")},
-                {TEXT("Time"), Refresh ? TEXT(".15") : TEXT(".05")}});
+        G.Set(TEXT("Registrar"), Spawn);
     });
+}
+
+void HubDiscovery(UBlueprint* BP)
+{
+    RegisterRecapPages(BP);
+    auto G = RecapFunction(BP, TEXT("FindRecapHub"));
+    auto* Hub = G.Value(Gameplay::StaticClass(), TEXT("GetActorOfClass"), {{TEXT("ActorClass"), G.Get(TEXT("HubClass"))}});
+    G.If(Not(G, G.Valid(Hub)), [&] { G.Return(); });
+    G.If(Not(G, G.Valid(G.Get(TEXT("RecapView")))), [&] { G.Return(); });
+    G.Call(System::StaticClass(), TEXT("K2_ClearTimer"), {{TEXT("Object"), G.Self()}, {TEXT("FunctionName"), TEXT("FindRecapHub")}});
+    G.Local(TEXT("RegisterRecapPages"));
+    for (bool Refresh : {false,true})
+        G.Call(System::StaticClass(), TEXT("K2_SetTimer"), {{TEXT("Object"), Hub}, {TEXT("FunctionName"), Refresh ? TEXT("RefreshPages") : TEXT("SearchForMods")},
+            {TEXT("Time"), Refresh ? TEXT(".15") : TEXT(".05")}});
 }
 
 // Return the same pages to each Hub refresh. Only the rig with a valid archive offers Last Mission.
