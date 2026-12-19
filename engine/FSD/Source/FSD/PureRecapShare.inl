@@ -190,7 +190,7 @@ struct FCardPainter
             {TEXT("CoordinatePosition"), XY(TEXT("0"), TEXT("0"))},
             {TEXT("CoordinateSize"), XY(TEXT("1"), TEXT("1"))},
             {TEXT("RenderColor"), Tint.ToString()}, {TEXT("BlendMode"), TEXT("BLEND_Translucent")}}, Canvas);
-        Port(Draw, TEXT("RenderTexture"))->DefaultObject = StockTexture(FString(TEXT("/Game/UI/Art/Icons/Icons_Misc/")) + Name);
+        Port(Draw, TEXT("RenderTexture"))->DefaultObject = StatTexture(Name);
     }
 
     void Summary(Pin* Height)

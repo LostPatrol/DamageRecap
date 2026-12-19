@@ -5,6 +5,8 @@ UTexture2D* StockTexture(const FString& Path)
 {
     auto* Package = CreatePackage(*Path);
     const FString Name = FPackageName::GetLongPackageAssetName(Path);
+    // HUD and share graphs reference the same placeholder during authoring.
+    if (auto* Existing = FindObject<UTexture2D>(Package, *Name)) return Existing;
     auto* Icon = NewObject<UTexture2D>(Package, *Name, RF_Public | RF_Standalone);
     const uint8 Pixel[] = {255, 255, 255, 255};
     Icon->Source.Init(1, 1, 1, 1, TSF_BGRA8, Pixel);
@@ -13,6 +15,11 @@ UTexture2D* StockTexture(const FString& Path)
     const auto Filename = FPackageName::LongPackageNameToFilename(Path, FPackageName::GetAssetPackageExtension());
     check(UPackage::SavePackage(Package, Icon, RF_Public | RF_Standalone, *Filename));
     return Icon;
+}
+
+UTexture2D* StatTexture(const TCHAR* Name)
+{
+    return StockTexture(FString(TEXT("/Game/UI/Art/Icons/Icons_Misc/")) + Name);
 }
 
 #include "PureRecapBadges.inl"

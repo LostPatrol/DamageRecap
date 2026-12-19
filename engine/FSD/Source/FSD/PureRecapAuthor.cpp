@@ -194,6 +194,9 @@ void AddWidgetMembers(UBlueprint* BP)
     for (auto* Field : {TEXT("Events"), TEXT("Losses")})
         Member(Field, RecapType(K2::PC_Struct, TBaseStructure<FVector>::Get(), true));
     Member(TEXT("Slices"), RecapType(K2::PC_Object, UImage::StaticClass(), true));
+    Member(TEXT("DownGlyphs"), RecapType(K2::PC_Object, UImage::StaticClass(), true));
+    Member(TEXT("DownGlyphCount"), RecapType(K2::PC_Int));
+    Member(TEXT("DownPositions"), RecapType(K2::PC_Float, nullptr, true));
     // Keep atlas bindings separate from the source IDs used by the ledger.
     Member(TEXT("BadgeKeys"), RecapType(K2::PC_String, nullptr, true));
     Member(TEXT("BadgeArt"), RecapType(K2::PC_Struct, FSlateBrush::StaticStruct(), true));
@@ -260,7 +263,15 @@ UClass* MakeWidget()
         UWidgetBlueprint::StaticClass(), UWidgetBlueprintGeneratedClass::StaticClass(), TEXT("DownedRecap")));
     auto* Prefs = MakePrefs();
     MakeTree(BP);
-    ScreenClass = MakeHubCanvas();
+    const FHubArt Art{BP->WidgetTree, RecapTexture(TEXT("Hub"), 1080, 96)};
+    for (bool Brief : {false, true})
+    {
+        auto* Face = CastChecked<UCanvasPanel>(BP->WidgetTree->FindWidget(Brief ? TEXT("BriefFace") : TEXT("FullFace")));
+        const int X = Brief ? 29 : 30, Y = Brief ? 219 : 238;
+        Art.Symbol(Face, 1, X-15, Y-15, Brief ? TEXT("BriefSight") : TEXT("FullSight"));
+        Art.Stat(Face, TEXT("Icon_Dwarf_Down"), X-13, Y-13, Accent, Brief ? TEXT("BriefDown") : TEXT("FullDown"));
+    }
+    ScreenClass = MakeHubCanvas(Art.Sheet);
     check(FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("HubScreen"), RecapType(K2::PC_Object, ScreenClass)));
     AddWidgetMembers(BP);
     AddShareMembers(BP);

@@ -151,22 +151,31 @@ void DrawWave(UBlueprint* BP)
         return G.Value(Math::StaticClass(), TEXT("MakeVector2D"), {{TEXT("X"), X}, {TEXT("Y"), Height}});
     };
     // Reuse existing Slate slots across zoom and grouping changes.
-    const auto Rect = [&](Pin* X, FRecapArg Top, FRecapArg W, FRecapArg H, FRecapArg Color) {
-        auto* Count = G.Get(TEXT("SliceCount"));
-        G.If(G.Calc(TEXT("EqualEqual_IntInt"), Count, G.Length(TEXT("Slices"))), [&] {
+    const auto Rect = [&](Pin* X, FRecapArg Top, FRecapArg W, FRecapArg H, FRecapArg Color, bool Down = false) {
+        // Keep textured markers separate from solid histogram slices when the graph changes.
+        const auto* Counter = Down ? TEXT("DownGlyphCount") : TEXT("SliceCount");
+        const auto* Pool = Down ? TEXT("DownGlyphs") : TEXT("Slices");
+        auto* Count = G.Get(Counter);
+        G.If(G.Calc(TEXT("EqualEqual_IntInt"), Count, G.Length(Pool)), [&] {
             auto* Spawn = G.Call(Gameplay::StaticClass(), TEXT("SpawnObject"), {{TEXT("Outer"), G.Self()}});
             Port(Spawn, TEXT("ObjectClass"))->DefaultObject = UImage::StaticClass();
             auto* Slice = G.Cast(Port(Spawn, TEXT("ReturnValue")), UImage::StaticClass());
-            Append(G, TEXT("Slices"), Slice);
-            G.Call(UCanvasPanel::StaticClass(), TEXT("AddChildToCanvas"), {{TEXT("Content"), Slice}}, Host);
+            Append(G, Pool, Slice);
+            auto* Add = G.Call(UCanvasPanel::StaticClass(), TEXT("AddChildToCanvas"), {{TEXT("Content"), Slice}}, Host);
+            if (Down)
+            {
+                auto* Set = G.Call(UImage::StaticClass(), TEXT("SetBrushFromTexture"), {}, Slice);
+                Port(Set, TEXT("Texture"))->DefaultObject = StatTexture(TEXT("Icon_Dwarf_Down"));
+                G.Call(UCanvasPanelSlot::StaticClass(), TEXT("SetZOrder"), {{TEXT("InZOrder"), TEXT("1")}}, Port(Add, TEXT("ReturnValue")));
+            }
         });
-        auto* Slice = G.At(TEXT("Slices"), Count);
+        auto* Slice = G.At(Pool, Count);
         G.Call(UWidget::StaticClass(), TEXT("SetVisibility"), {{TEXT("InVisibility"), TEXT("HitTestInvisible")}}, Slice);
         G.Call(UImage::StaticClass(), TEXT("SetColorAndOpacity"), {{TEXT("InColorAndOpacity"), Color}}, Slice);
         auto* Slot = G.Value(UWidgetLayoutLibrary::StaticClass(), TEXT("SlotAsCanvasSlot"), {{TEXT("Widget"), Slice}});
         G.Call(UCanvasPanelSlot::StaticClass(), TEXT("SetPosition"), {{TEXT("InPosition"), Point(X, Top)}}, Slot);
         G.Call(UCanvasPanelSlot::StaticClass(), TEXT("SetSize"), {{TEXT("InSize"), Point(W, H)}}, Slot);
-        G.Set(TEXT("SliceCount"), G.Calc(TEXT("Add_IntInt"), Count, TEXT("1")));
+        G.Set(Counter, G.Calc(TEXT("Add_IntInt"), Count, TEXT("1")));
     };
     G.If(Not(G, G.Get(TEXT("ChartPools"))), [&] {
         G.Loop(TEXT("0"), G.Last(TEXT("Wave")), [&](Pin* Bin) {
@@ -252,19 +261,40 @@ void DrawWave(UBlueprint* BP)
     auto* Rail = G.Get(TEXT("ViewportBar"));
     G.Call(UWidget::StaticClass(), TEXT("SetRenderTranslation"), {{TEXT("Translation"), Point(G.Calc(TEXT("Multiply_FloatFloat"), Offset, Ratio), TEXT("0"))}}, Rail);
     G.Call(UWidget::StaticClass(), TEXT("SetRenderScale"), {{TEXT("Scale"), Point(G.Calc(TEXT("Divide_FloatFloat"), Span, Mission), TEXT("1"))}}, Rail);
-    G.Set(TEXT("MarkerDistance"), TEXT("-8"));
+    G.Set(TEXT("DownGlyphCount"), TEXT("0"));
+    // Preserve the original five-unit tick spacing. Sentinels keep both ends full-size.
+    const auto* Marks = TEXT("DownPositions");
+    G.Array(TEXT("Array_Clear"), Marks);
+    Append(G, Marks, TEXT("-32"));
     G.Loop(TEXT("0"), G.Last(TEXT("DownTimes")), [&](Pin* Index) {
         auto* Age = G.Calc(TEXT("Subtract_FloatFloat"), ReviewTime(G), G.At(TEXT("DownTimes"), Index));
         auto* X = G.Calc(TEXT("Multiply_FloatFloat"), G.Calc(TEXT("Subtract_FloatFloat"), Mission, Age), Ratio);
-        auto* Gap = G.Calc(TEXT("Subtract_FloatFloat"), X, G.Get(TEXT("MarkerDistance")));
-        G.If(G.Calc(TEXT("GreaterEqual_FloatFloat"), Gap, TEXT("5")), [&] {
-            Rect(G.Calc(TEXT("Subtract_FloatFloat"), X, TEXT("2")), TEXT("92"), TEXT("4"), TEXT("16"), HealthColor.ToString());
-            G.Set(TEXT("MarkerDistance"), X);
+        auto* Gap = G.Calc(TEXT("Subtract_FloatFloat"), X, G.At(Marks, G.Last(Marks)));
+        G.If(G.Calc(TEXT("GreaterEqual_FloatFloat"), Gap, TEXT("5")), [&] { Append(G, Marks, X); });
+    });
+    Append(G, Marks, FString::FromInt(TrackWidth+32));
+    // Fit each icon between its visible neighbours and undo the Hub chart's 2.5 x 1.2 stretch.
+    G.Loop(TEXT("1"), G.Calc(TEXT("Subtract_IntInt"), G.Last(Marks), TEXT("1")), [&](Pin* Index) {
+        auto* X = G.At(Marks, Index);
+        auto* Before = G.At(Marks, G.Calc(TEXT("Subtract_IntInt"), Index, TEXT("1")));
+        auto* After = G.At(Marks, G.Calc(TEXT("Add_IntInt"), Index, TEXT("1")));
+        auto* Space = G.Calc(TEXT("FMin"), G.Calc(TEXT("Subtract_FloatFloat"), X, Before),
+                             G.Calc(TEXT("Subtract_FloatFloat"), After, X));
+        auto* Aspect = PickNumber(G, G.Get(TEXT("HubReview")), TEXT("0.48"), TEXT("1"));
+        auto* Width = G.Calc(TEXT("FMin"), Space, G.Calc(TEXT("Multiply_FloatFloat"), TEXT("18"), Aspect));
+        auto* Height = G.Calc(TEXT("Divide_FloatFloat"), Width, Aspect);
+        auto* Left = G.Calc(TEXT("Subtract_FloatFloat"), X, G.Calc(TEXT("Multiply_FloatFloat"), Width, TEXT("0.5")));
+        auto* Top = G.Calc(TEXT("Subtract_FloatFloat"), TEXT("100"), G.Calc(TEXT("Multiply_FloatFloat"), Height, TEXT("0.5")));
+        Rect(Left, Top, Width, Height, Black.ToString());
+        Rect(Left, Top, Width, Height, HealthColor.ToString(), true);
+    });
+    for (bool Down : {false, true})
+    {
+        const auto* Pool = Down ? TEXT("DownGlyphs") : TEXT("Slices");
+        G.Loop(G.Get(Down ? TEXT("DownGlyphCount") : TEXT("SliceCount")), G.Last(Pool), [&](Pin* Index) {
+            G.Call(UWidget::StaticClass(), TEXT("SetVisibility"), {{TEXT("InVisibility"), TEXT("Collapsed")}}, G.At(Pool, Index));
         });
-    });
-    G.Loop(G.Get(TEXT("SliceCount")), G.Last(TEXT("Slices")), [&](Pin* Index) {
-        G.Call(UWidget::StaticClass(), TEXT("SetVisibility"), {{TEXT("InVisibility"), TEXT("Collapsed")}}, G.At(TEXT("Slices"), Index));
-    });
+    }
     G.Set(TEXT("WaveReady"), TEXT("true"));
 }
 

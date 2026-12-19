@@ -27,6 +27,16 @@ struct FHubArt
         Place(Area, Image, X, Y, W, H);
     }
 
+    void Stat(UCanvasPanel* Area, const TCHAR* Icon, float X, float Y, const FLinearColor& Tint, FName Name = NAME_None) const
+    {
+        auto* Image = Tree->ConstructWidget<UImage>(UImage::StaticClass(), Name);
+        Image->bIsVariable = !Name.IsNone();
+        Image->SetVisibility(ESlateVisibility::HitTestInvisible);
+        Image->SetBrushFromTexture(StatTexture(Icon));
+        Image->SetColorAndOpacity(Tint);
+        Place(Area, Image, X, Y, 26, 26);
+    }
+
     void Key(UCanvasPanel* Area, const TCHAR* Id, const TCHAR* Caption, float X, float Y, float W, float H, FLinearColor Base = HubButton,
              FLinearColor Color = Ink, int Size = 16, int Inset = 0) const
     {
@@ -130,10 +140,10 @@ void FHubArt::Ranking(UCanvasPanel* Page) const
         .SetBarThickness(4);
     Place(Page, Scroll, 1048, 50, 30, 196);
     Paint(Tree, Page, 0, 249, 1080, 40, HubShade);
-    Symbol(Page, 1, 21, 254);
+    Stat(Page, TEXT("Icon_Health"), 23, 256, HealthColor);
     AddLabel(Tree, Page, TEXT("HealthLabel"), 59, 249, 86, 40, 16, Soft);
     AddLabel(Tree, Page, TEXT("HealthPool"), 143, 249, 98, 40, 19, HealthColor, TEXT(""), HAlign_Left, 0, true);
-    Symbol(Page, 2, 249, 254);
+    Stat(Page, TEXT("Icon_Shield"), 251, 256, ShieldColor);
     AddLabel(Tree, Page, TEXT("ShieldLabel"), 282, 249, 83, 40, 16, Soft);
     AddLabel(Tree, Page, TEXT("ShieldPool"), 368, 249, 98, 40, 19, ShieldColor, TEXT(""), HAlign_Left, 0, true);
     AddLabel(Tree, Page, TEXT("Context"), 460, 249, 342, 40, 15, Soft, TEXT(""), HAlign_Right);
@@ -240,13 +250,13 @@ void FHubArt::Controls(UCanvasPanel* Page) const
     AddLabel(Tree, Page, TEXT("SettingsHelp"), 47, 476, 980, 40, 15, Soft);
 }
 
-UClass* MakeHubCanvas()
+UClass* MakeHubCanvas(UTexture2D* Sheet)
 {
     auto* BP = CastChecked<UWidgetBlueprint>(
         FKismetEditorUtilities::CreateBlueprint(UUserWidget::StaticClass(), CreatePackage(ScreenPath), TEXT("WBP_HubCanvas"), BPTYPE_Normal,
                                                 UWidgetBlueprint::StaticClass(), UWidgetBlueprintGeneratedClass::StaticClass()));
     auto* Tree = BP->WidgetTree;
-    const FHubArt Art{Tree, RecapTexture(TEXT("Hub"), 1080, 96)};
+    const FHubArt Art{Tree, Sheet};
     auto* Scale = Tree->ConstructWidget<UScaleBox>();
     Tree->RootWidget = Scale;
     Scale->SetStretch(EStretch::ScaleToFit);

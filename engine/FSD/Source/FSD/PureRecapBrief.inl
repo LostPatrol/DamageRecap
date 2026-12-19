@@ -118,6 +118,13 @@ void PresentFace(FRecapGraph& G)
 {
     SwitchArcStyle(G);
     const auto Layout = [&](bool Detail) {
+        auto* Fatal = G.Calc(TEXT("BooleanAND"), Not(G, G.Get(TEXT("Browsing"))),
+                             G.Calc(TEXT("EqualEqual_FloatFloat"), G.Get(TEXT("NearAge")), TEXT("0")));
+        const auto ShowDown = [&](bool Down) {
+            Visible(G, Detail ? TEXT("FullDown") : TEXT("BriefDown"), Down);
+            Visible(G, Detail ? TEXT("FullSight") : TEXT("BriefSight"), !Down);
+        };
+        G.If(G.Calc(TEXT("BooleanOR"), Fatal, G.Get(TEXT("AtMarker"))), [&] { ShowDown(true); }, [&] { ShowDown(false); });
         Visible(G, TEXT("FullFace"), Detail, true);
         Visible(G, TEXT("BriefFace"), !Detail, true);
         Visible(G, TEXT("BriefCuts"), !Detail);

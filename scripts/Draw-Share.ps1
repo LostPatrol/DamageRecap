@@ -104,7 +104,10 @@ try{
             $face=if($language){'Microsoft YaHei'}else{'Arial'}
             $align=if($key -in 'total','amount','share'){'Center'}else{'Near'}
             $size=if($key -eq 'title'){34}elseif($key -in 'amount','share'){24}else{28}
-            Inscribe $entries[$key][$language] $face $size (($index%4)*360+1) (1228+36*[math]::Floor($index/4)) 358 52 FFFFFF $align
+            $top=1236+36*[math]::Floor($index/4)
+            # The 34px YaHei title descends two pixels lower than the other captions.
+            $baselineAdjust=if($key -eq 'title' -and $language){-2}else{0}
+            Inscribe $entries[$key][$language] $face $size (($index%4)*360+1) ($top-8+$baselineAdjust) 358 52 FFFFFF $align
             $index++
         }
     }
@@ -112,6 +115,12 @@ try{
     for($cell=0;$cell -lt $index;$cell++){
         $left=($cell%4)*360
         $top=1236+36*[math]::Floor($cell/4)
+        # A transparent scanline on both sides prevents vertical bleed into adjacent labels.
+        for($x=$left;$x -lt $left+360;$x++){
+            if($sheet.GetPixel($x,$top).A -or $sheet.GetPixel($x,($top+35)).A){
+                throw "Share caption touches a row boundary in cell $cell at x=$x"
+            }
+        }
         $painted=$false
         for($y=$top+5;$y -lt $top+32 -and !$painted;$y+=3){
             for($x=$left;$x -lt $left+350;$x+=3){
