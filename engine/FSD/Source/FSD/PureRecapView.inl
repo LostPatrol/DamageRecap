@@ -265,7 +265,8 @@ void MakeLegendLine(UWidgetTree* Tree, UCanvasPanel* Parent, int32 Index, bool D
 // Center the compact legend as a group regardless of how many sources are visible.
 void MakeLegend(UWidgetTree* Tree, UCanvasPanel* Face)
 {
-    auto* Frame = Tree->ConstructWidget<UBorder>();
+    auto* Frame = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("RankLegend"));
+    Frame->bIsVariable = true;
     Frame->SetBrush(FSlateColorBrush(FLinearColor::Transparent));
     Frame->SetPadding(FMargin(0));
     Frame->SetVerticalAlignment(VAlign_Center);
@@ -287,6 +288,47 @@ void MakeLegend(UWidgetTree* Tree, UCanvasPanel* Face)
         if (Index < 3) Button(Tree, Canvas, *RowName(TEXT("Drill"), Index), 0, 0, 249, 40);
     }
     AddLabel(Tree, Face, TEXT("NoHits"), 197, 111, 230, 42, 16, Soft);
+}
+
+// The narrow archive stacks the two leaders next to the same ring used by the live HUD.
+void MakeSummarySlots(UWidgetTree* Tree, UCanvasPanel* Face)
+{
+    const auto Slot = [&](const TCHAR* Name) {
+        auto* Box = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), Name);
+        Box->bIsVariable = true;
+        Box->SetVisibility(ESlateVisibility::Collapsed);
+        Place(Face, Box, 188, 50, 249, 164);
+        return Box;
+    };
+    auto* Tops = Slot(TEXT("RigLeaders"));
+    auto* Pools = Slot(TEXT("BriefPools"));
+    auto* Medal = StockTexture(TEXT("/Game/UI/Art/Icons/Icons_Specials/Icons_Special_MedalOfHonor"));
+    Paint(Tree, Tops, 0, 81, 249, 1, FLinearColor(.082f, .072f, .052f));
+    for (int i = 0; i < 2; ++i)
+    {
+        const int Y = i * 82;
+        auto* Award = Tree->ConstructWidget<UImage>();
+        Award->SetBrushFromTexture(Medal);
+        Award->SetColorAndOpacity(Accent);
+        Place(Tops, Award, 1, Y + 5, 21, 21);
+        AddLabel(Tree, Tops, *RowName(TEXT("TopAxis"), i), 27, Y + 1, 126, 28, 13, Accent, TEXT(""), HAlign_Left, 0, true);
+        auto* Icon = Tree->ConstructWidget<UImage>(UImage::StaticClass(), *RowName(TEXT("TopIcon"), i));
+        Icon->bIsVariable = true;
+        Place(Tops, Icon, 0, Y + 36, 32, 32);
+        AddLabel(Tree, Tops, *RowName(TEXT("TopName"), i), 40, Y + 30, 143, 42, 15, Ink, TEXT(""), HAlign_Left, 0, true);
+        AddLabel(Tree, Tops, *RowName(TEXT("TopAmount"), i), 153, Y + 1, 94, 28, 14, Soft, TEXT(""), HAlign_Right, 0, true);
+        ShareLabel(Tree, Tops, TEXT("TopShare"), i, 185, Y + 30, 62, 42, 17);
+        Button(Tree, Tops, *RowName(TEXT("FocusLeader"), i), 0, Y, 249, 81);
+
+        const auto Tint = i ? ShieldColor : HealthColor;
+        const int Top = 28 + i * 54;
+        auto* Stat = Tree->ConstructWidget<UImage>();
+        Stat->SetBrushFromTexture(StatTexture(i ? TEXT("Icon_Shield") : TEXT("Icon_Health")));
+        Stat->SetColorAndOpacity(Tint);
+        Place(Pools, Stat, 6, Top + 9, 30, 30);
+        AddLabel(Tree, Pools, *RowName(TEXT("BriefStat"), i), 46, Top, 86, 48, 15, Soft);
+        AddLabel(Tree, Pools, *RowName(TEXT("BriefLoss"), i), 134, Top, 106, 48, 22, Tint, TEXT(""), HAlign_Right, 0, true);
+    }
 }
 
 // Implement the folded shell after the common visibility helpers.
@@ -311,6 +353,7 @@ void MakeFace(UWidgetTree* Tree, UCanvasPanel* Parent)
     Place(Face, Back, 0, 0, PanelWidth, FaceHeight);
     MakeDial(Tree, Instrument);
     MakeLegend(Tree, Instrument);
+    MakeSummarySlots(Tree, Instrument);
     AddLabel(Tree, Face, TEXT("Title"), 59, 0, 166, 44, 17, Black, TEXT(""), HAlign_Left, 35, true);
     Button(Tree, Face, TEXT("WindowButton"), 280, 0, 176, 44);
     AddLabel(Tree, Face, TEXT("WindowLabel"), 315, 0, 108, 44, 16, Ink, TEXT(""), HAlign_Center, 0, true);
@@ -325,7 +368,15 @@ void MakeFace(UWidgetTree* Tree, UCanvasPanel* Parent)
     Button(Tree, Face, TEXT("DetailButton"), 0, 258, PanelWidth, 46);
     AddLabel(Tree, Face, TEXT("Keycap"), 19, 269, 37, 24, 14, Black, TEXT(""), HAlign_Center, 0, true);
     AddLabel(Tree, Face, TEXT("DetailButtonText"), 68, 260, 160, 42, 15, Accent, TEXT(""), HAlign_Left, 55, true);
-    AddLabel(Tree, Face, TEXT("DetailHint"), 250, 260, 154, 42, 13, Soft, TEXT(""), HAlign_Right, 40);
+    AddLabel(Tree, Face, TEXT("DetailHint"), 289, 260, 115, 42, 13, Soft, TEXT(""), HAlign_Right, 15);
+    // Only browsing has a separate close command. The center opens the same timeline as the clock.
+    auto* Toggle = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("BrowseToggle"));
+    Toggle->bIsVariable = true;
+    Toggle->SetVisibility(ESlateVisibility::Collapsed);
+    Place(Face, Toggle, 143, 261, 144, 40);
+    Paint(Tree, Toggle, 0, 3, 144, 34, FLinearColor(.13f, .085f, .023f));
+    AddLabel(Tree, Toggle, TEXT("BrowseCaption"), 4, 0, 136, 40, 14, Accent, TEXT(""), HAlign_Center, 0, true);
+    Button(Tree, Toggle, TEXT("BrowseDetails"), 0, 0, 144, 40);
 }
 
 // Give each foldout its own background and hit-testable children.
@@ -370,10 +421,13 @@ void MakeRows(UWidgetTree* Tree, UVerticalBox* Body)
     Paint(Tree, Header, 280, 8, 156, 34, FLinearColor(.09f, .065f, .025f));
     Button(Tree, Header, TEXT("ModeButton"), 280, 8, 156, 34);
     AddLabel(Tree, Header, TEXT("Mode"), 284, 8, 148, 34, 13, Accent, TEXT(""), HAlign_Center, 25, true);
-    MakeReview(Tree, Details);
+    auto* Tray = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ReviewTray"));
+    Tray->bIsVariable = true;
+    Details->AddChildToVerticalBox(Tray);
+    MakeReview(Tree, Tray);
     for (int32 Index = 3; Index < DetailRows; ++Index)
     {
-        auto* Canvas = Foldout(Tree, Details, *RowName(TEXT("SourceRow"), Index), 48);
+        auto* Canvas = Foldout(Tree, Tray, *RowName(TEXT("SourceRow"), Index), 48);
         MakeLegendLine(Tree, Canvas, Index, true, 416);
         Button(Tree, Canvas, *RowName(TEXT("Drill"), Index), 18, 0, 420, 46);
     }
@@ -599,6 +653,7 @@ void NextSource(FRecapGraph& G)
     G.Set(TEXT("RemainingShare"), G.Calc(TEXT("Subtract_IntInt"), G.Get(TEXT("RemainingShare")), G.Get(TEXT("RowShare"))));
 }
 void HubSummary(FRecapGraph& G);
+void PaintLeaders(FRecapGraph& G, bool Hub);
 
 // Partition the tail once for Other, then continue with the individually colored detail rows.
 void SetSourceRow(FRecapGraph& G, int32 Index, Pin* Total)
@@ -666,7 +721,10 @@ void Render(UBlueprint* BP)
     G.Local(TEXT("KeyLabels"));
     G.If(G.Get(TEXT("Expanded")), [&] { G.Local(TEXT("PlayLabels")); });
     G.Local(TEXT("PositionPanel"));
-    G.If(G.Get(TEXT("HubReview")), [&] { G.Local(TEXT("RankHubSources")); }, [&] {
+    auto* Compact = G.Calc(TEXT("BooleanAND"), G.Get(TEXT("Browsing")), Not(G, G.Get(TEXT("TimelineOpen"))));
+    auto* Rig = G.Calc(TEXT("BooleanAND"), G.Get(TEXT("Archived")), Not(G, G.Get(TEXT("HubReview"))));
+    auto* Leaders = G.Calc(TEXT("BooleanAND"), Compact, Rig);
+    G.If(G.Calc(TEXT("BooleanOR"), G.Get(TEXT("HubReview")), Leaders), [&] { G.Local(TEXT("RankHubSources")); }, [&] {
         G.Local(TEXT("BuildPalette"));
         G.Local(TEXT("BuildSnapshot"));
         G.Local(TEXT("Apportion"));
@@ -687,11 +745,28 @@ void Render(UBlueprint* BP)
         G.Set(TEXT("RemainingShare"), TEXT("100"));
         for (int32 Index = 0; Index < DetailRows; ++Index) SetSourceRow(G, Index, Total);
     });
+    Visible(G, TEXT("RankLegend"), true, true);
+    Visible(G, TEXT("BriefPools"), false);
+    Visible(G, TEXT("RigLeaders"), false);
+    G.If(Leaders, [&] {
+        Visible(G, TEXT("RankLegend"), false);
+        G.If(G.Calc(TEXT("Greater_IntInt"), G.Length(TEXT("HubOrder")), TEXT("0")), [&] {
+            Visible(G, TEXT("RigLeaders"), true, true);
+            PaintLeaders(G, false);
+        });
+    });
     Label(G, TEXT("HealthPool"), Number(G, G.Get(TEXT("SnapshotHp"))));
     Label(G, TEXT("ShieldPool"), Number(G, G.Get(TEXT("SnapshotShield"))));
     G.If(G.Get(TEXT("Expanded")), [&] {
+        G.If(G.Get(TEXT("Browsing")), [&] {
+            Visible(G, TEXT("BrowseToggle"), true, true);
+            Label(G, TEXT("BrowseCaption"), PickText(G, G.Get(TEXT("TimelineOpen")),
+                LocalText(G, TEXT("▲  Hide details"), TEXT("▲  收起详情")), LocalText(G, TEXT("▼  Details"), TEXT("▼  详细复盘"))));
+        }, [&] { Visible(G, TEXT("BrowseToggle"), false); });
+        G.If(Compact, [&] { Visible(G, TEXT("ReviewTray"), false); },
+            [&] { Visible(G, TEXT("ReviewTray"), true, true); });
         Label(G, TEXT("DetailButtonText"), PickText(G, G.Get(TEXT("Browsing")),
-            LocalText(G, TEXT("CLOSE    ×"), TEXT("关闭    ×")), LocalText(G, TEXT("COLLAPSE   −"), TEXT("收起   −"))));
+            LocalText(G, TEXT("CLOSE"), TEXT("关闭")), LocalText(G, TEXT("COLLAPSE   −"), TEXT("收起   −"))));
         Label(G, TEXT("HealthLabel"), LocalText(G, TEXT("Health"), TEXT("生命")));
         Label(G, TEXT("ShieldLabel"), LocalText(G, TEXT("Shield"), TEXT("护盾")));
         Label(G, TEXT("PeakButtonText"), PickText(G, G.Calc(TEXT("Greater_FloatFloat"), G.Get(TEXT("SavedHit")), Epsilon),
@@ -772,6 +847,7 @@ void BindDetails(UBlueprint* BP)
     BindControl(G, TEXT("BriefWindow"), TEXT("ToggleTimeline"));
     BindControl(G, TEXT("DetailButton"), TEXT("ToggleDetails"));
     BindControl(G, TEXT("WindowButton"), TEXT("ToggleTimeline"));
+    BindControl(G, TEXT("BrowseDetails"), TEXT("ToggleTimeline"));
     BindControl(G, TEXT("ModeButton"), TEXT("ToggleMode"));
     BindControl(G, TEXT("ResetButton"), TEXT("ResetRange"));
     BindControl(G, TEXT("Short"), TEXT("ShortRange"));

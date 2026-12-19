@@ -501,6 +501,19 @@ void RankHubAxis(UBlueprint* BP, bool Types)
     G.Set(TEXT("SortTotals"), G.Get(TEXT("SourceTotals")));
     G.Set(TEXT("Remaining"), Total);
     G.Set(TEXT("RemainingShare"), TEXT("100"));
+    const auto SaveRank = [&] {
+        Append(G, *Field(TEXT("HubOrder")), G.Get(TEXT("ToneIndex")));
+        Append(G, *Field(TEXT("HubAmounts")), G.Get(TEXT("RowAmount")));
+        Append(G, *Field(TEXT("HubShares")), G.Get(TEXT("RowShare")));
+    };
+    // Standalone recap shares the winner, but has no Hub row or arc widgets.
+    G.If(Not(G, G.Get(TEXT("HubReview"))), [&] {
+        G.If(G.Calc(TEXT("Greater_IntInt"), Count, TEXT("0")), [&] {
+            NextSource(G);
+            SaveRank();
+        });
+        G.Return();
+    });
     auto* Last = G.Value(Math::StaticClass(), TEXT("SelectInt"),
                          {{TEXT("A"), FString::FromInt(DetailRows - 1)}, {TEXT("B"), G.Last(TEXT("SourceNames"))}, {TEXT("bPickA"), Fold}});
     G.Loop(TEXT("0"), Last, [&](Pin* Rank) {
@@ -511,9 +524,7 @@ void RankHubAxis(UBlueprint* BP, bool Types)
             G.Set(TEXT("RowShare"), G.Get(TEXT("RemainingShare")));
             G.Set(TEXT("RowColor"), OtherColor.ToString());
         }, [&] { NextSource(G); });
-        Append(G, *Field(TEXT("HubOrder")), G.Get(TEXT("ToneIndex")));
-        Append(G, *Field(TEXT("HubAmounts")), G.Get(TEXT("RowAmount")));
-        Append(G, *Field(TEXT("HubShares")), G.Get(TEXT("RowShare")));
+        SaveRank();
         G.If(Active, [&] {
             auto* End = G.Calc(TEXT("Multiply_FloatFloat"), TEXT("360"),
                 G.Calc(TEXT("Subtract_FloatFloat"), TEXT("1"), G.Calc(TEXT("Divide_FloatFloat"), G.Get(TEXT("Remaining")), Total)));
@@ -564,6 +575,35 @@ void HubRanking(UBlueprint* BP)
 }
 
 // Read rank zero, not the first visible slot. Scrolling and folding never change the leaders.
+void PaintLeaders(FRecapGraph& G, bool Hub)
+{
+    const auto Item = [&](const TCHAR* Name) { return Hub ? ScreenItem(G, Name) : G.Get(Name); };
+    const auto Write = [&](const TCHAR* Name, FRecapArg Value) {
+        if (Hub) ScreenText(G, Name, Value);
+        else Label(G, Name, Value);
+    };
+    Write(TEXT("TopAxis0"), LocalText(G, TEXT("Source"), TEXT("来源")));
+    Write(TEXT("TopAxis1"), LocalText(G, TEXT("Type"), TEXT("类型")));
+    auto* LargeAtlas = Hub ? RecapTexture(TEXT("TopBadges"), BadgeColumns * 48, BadgeRows * 48) : nullptr;
+    for (int i = 0; i < 2; ++i)
+    {
+        const auto First = [&](const TCHAR* Key) { return G.At(*HubField(i != 0, Key), TEXT("0")); };
+        auto* Id = First(TEXT("HubOrder"));
+        auto* Tone = G.At(i ? TEXT("KindColors") : TEXT("SourceColors"), Id);
+        auto* PaintTop = G.Local(TEXT("PaintIcon"), {{TEXT("TargetIcon"), Item(*RowName(TEXT("TopIcon"), i))},
+            {TEXT("Emblem"), G.At(i ? TEXT("KindIcons") : TEXT("SourceIcons"), Id)},
+            {TEXT("Tone"), Tone}, {TEXT("SlotId"), Id}, {TEXT("Side"), Hub ? TEXT("52") : TEXT("32")},
+            {TEXT("ShowSource"), i ? TEXT("false") : TEXT("true")}});
+        if (Hub) Port(PaintTop, TEXT("LargeAtlas"))->DefaultObject = LargeAtlas;
+        Write(*RowName(TEXT("TopName"), i), G.At(i ? TEXT("KindLabels") : TEXT("SourceLabels"), Id));
+        Write(*RowName(TEXT("TopAmount"), i), Number(G, First(TEXT("HubAmounts"))));
+        auto* Share = G.Str(TEXT("Conv_IntToString"), {{TEXT("InInt"), First(TEXT("HubShares"))}});
+        Write(*RowName(TEXT("TopShare"), i), Join(G, Share, TEXT("%")));
+        G.Call(UBorder::StaticClass(), TEXT("SetContentColorAndOpacity"), {{TEXT("InContentColorAndOpacity"), Tone}},
+               Item(*(RowName(TEXT("TopShare"), i) + TEXT("Tint"))));
+    }
+}
+
 void HubHighlights(FRecapGraph& G, Pin* HasDamage)
 {
     auto* Open = G.Get(TEXT("TimelineOpen"));
@@ -601,26 +641,7 @@ void HubHighlights(FRecapGraph& G, Pin* HasDamage)
         }, [&] { ScreenShow(G, TEXT("ReturnGroup"), TEXT("Collapsed")); });
         G.If(HasDamage, [&] {
             ScreenShow(G, TEXT("TopGroup"), TEXT("HitTestInvisible"));
-            ScreenText(G, TEXT("TopAxis0"), LocalText(G, TEXT("Source"), TEXT("来源")));
-            ScreenText(G, TEXT("TopAxis1"), LocalText(G, TEXT("Type"), TEXT("类型")));
-            auto* LargeAtlas = RecapTexture(TEXT("TopBadges"), BadgeColumns * 48, BadgeRows * 48);
-            for (int i = 0; i < 2; ++i)
-            {
-                const auto First = [&](const TCHAR* Key) { return G.At(*HubField(i != 0, Key), TEXT("0")); };
-                auto* Id = First(TEXT("HubOrder"));
-                auto* Tone = G.At(i ? TEXT("KindColors") : TEXT("SourceColors"), Id);
-                auto* PaintTop = G.Local(TEXT("PaintIcon"), {{TEXT("TargetIcon"), ScreenItem(G, *RowName(TEXT("TopIcon"), i))},
-                    {TEXT("Emblem"), G.At(i ? TEXT("KindIcons") : TEXT("SourceIcons"), Id)},
-                    {TEXT("Tone"), Tone}, {TEXT("SlotId"), Id}, {TEXT("Side"), TEXT("52")},
-                    {TEXT("ShowSource"), i ? TEXT("false") : TEXT("true")}});
-                Port(PaintTop, TEXT("LargeAtlas"))->DefaultObject = LargeAtlas;
-                ScreenText(G, *RowName(TEXT("TopName"), i), G.At(i ? TEXT("KindLabels") : TEXT("SourceLabels"), Id));
-                ScreenText(G, *RowName(TEXT("TopAmount"), i), Number(G, First(TEXT("HubAmounts"))));
-                auto* Share = G.Str(TEXT("Conv_IntToString"), {{TEXT("InInt"), First(TEXT("HubShares"))}});
-                ScreenText(G, *RowName(TEXT("TopShare"), i), Join(G, Share, TEXT("%")));
-                G.Call(UBorder::StaticClass(), TEXT("SetContentColorAndOpacity"), {{TEXT("InContentColorAndOpacity"), Tone}},
-                       ScreenItem(G, *(RowName(TEXT("TopShare"), i) + TEXT("Tint"))));
-            }
+            PaintLeaders(G, true);
         }, [&] { ScreenShow(G, TEXT("TopGroup"), TEXT("Collapsed")); });
     });
 }

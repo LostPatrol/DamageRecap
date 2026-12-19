@@ -212,9 +212,9 @@ void BuildPalette(UBlueprint* BP)
             Append(G, TEXT("PaletteLabels"), RecapName(G, Name, G.Get(TEXT("PaletteKind"))));
         });
     };
-    // A Hub page resolves both dictionaries once per language or colour change.
+    // An archived review resolves both dictionaries once per language or colour change.
     // Ranking the second column must not invalidate the timeline on each drag.
-    G.If(G.Get(TEXT("HubReview")), [&] {
+    G.If(G.Get(TEXT("Archived")), [&] {
         G.If(Not(G, G.Get(TEXT("PaletteReady"))), [&] {
             G.Array(TEXT("Array_Clear"), TEXT("SourceBadges"));
             for (bool Types : {false, true})

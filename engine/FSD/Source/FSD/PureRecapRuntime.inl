@@ -348,7 +348,7 @@ void ToggleDetails(UBlueprint* BP)
     });
     G.Set(TEXT("Browsing"), TEXT("true"));
     G.Set(TEXT("Expanded"), TEXT("true"));
-    G.Set(TEXT("TimelineOpen"), TEXT("true"));
+    G.Set(TEXT("TimelineOpen"), TEXT("false"));
     StartReview(G);
 }
 

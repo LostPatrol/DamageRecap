@@ -17,7 +17,7 @@
 
 | Action / 操作 | English | 中文 |
 | --- | --- | --- |
-| **F7** / **F8** (EMM) | Open or close details. Reopen while alive to refresh the snapshot. | 打开或关闭详情。存活时重新打开可刷新快照。 |
+| **F7** / **F8** (EMM) | Toggle the recap, or expand it when down. Reopen while alive to refresh the snapshot. | 开关复盘，倒地时切换详情。存活时重新打开可刷新快照。 |
 | **Left Alt** + **Source ⇄** | Switch between sources and damage types without changing the interval. | 按住左 Alt 点击「来源」或「类型」，保留选区切换分组。 |
 | **Left Alt** + **8s** | Open the timeline. Drag either end to select a range, drag the middle to pan, or scroll to zoom. | 按住左 Alt 点击时间。拖动两端选择区间，拖动中间平移，滚轮缩放。 |
 | **Vitals** / **Play** | See health and shields or replay the selected data at 0.5×, 1× or 2×. | 查看血盾曲线，或以 0.5×、1×、2× 回放所选数据。 |
@@ -29,9 +29,13 @@ In **1.2**, open **HUD** in the expanded view to change either default key or re
 
 <img src="docs/range-en.gif" width="44%" alt="Select a time range and switch from sources to damage types"> <img src="docs/range.gif" width="44%" alt="调整时间区间，按来源或类型复盘">
 
-**1.3.0 test build** · Last Mission opens with the top damage source and type above the two rankings. Select **Details** to open the timeline and replay controls. Hiding them keeps your selected interval and filters. Click **Remaining +** in either list to expand it, scroll that list, then use **Show less** in its header. Click a row to filter both lists, then click again to return. The timeline button switches the chart and ring between sources and types.
+**1.3.0 test build** · In a cave, F7 opens a compact summary with the top sources and health and shield losses. The floating Space Rig panel shows the leading source and type. Hold **Left Alt** and select **Details** for the timeline and replay controls. If one source caused all damage and the final hit, the automatic down panel shows the health and shield split alongside the ring.
 
-**1.3.0 测试版** · 上局复盘默认突出显示承伤最多的来源和类型，下方并排展示两列排名。点击 **详细复盘** 查看时间轴和回放控件。收起后保留选区和筛选。点击任一列的 **其余合计 +** 展开，滚轮单独滚动这一列，点表头的 **收起** 恢复。点条目筛选两列，再点一次返回。时间轴旁的按钮可切换柱图和圆环的分组。
+In Mod Hub, **Last Mission** opens with the top damage source and type above the two rankings. Select **Details** to open the timeline and replay controls. Hiding them keeps your selected interval and filters. Click **Remaining +** in either list to expand it, scroll that list, then use **Show less** in its header. Click a row to filter both lists, then click again to return. The timeline button switches the chart and ring between sources and types.
+
+**1.3.0 测试版** · 局内按复盘键先看承伤总量、来源和血盾损失。空间站悬浮面板先看来源和类型各自的第一名。按住 **左 Alt** 点 **详细复盘** 展开时间轴和回放。倒地时，若唯一来源和致命一击相同，圆环旁改为显示血盾损失。
+
+Mod Hub 的 **上局复盘** 默认突出显示承伤最多的来源和类型，下方并排展示两列排名。点击 **详细复盘** 查看时间轴和回放控件。收起后保留选区和筛选。点击任一列的 **其余合计 +** 展开，滚轮单独滚动这一列，点表头的 **收起** 恢复。点条目筛选两列，再点一次返回。时间轴旁的按钮可切换柱图和圆环的分组。
 
 ## Share a mission / 分享上局
 

@@ -77,6 +77,18 @@ void BriefDivider(FRecapGraph& G, int32 Index, Pin* Total)
 // Match the fatal source even when it ranked outside the displayed top three.
 void TintBriefHit(FRecapGraph& G, Pin* Source)
 {
+    // A sole fatal source is already named in the footer. Keep the loss split instead.
+    auto* Single = G.Calc(TEXT("EqualEqual_IntInt"), G.Length(TEXT("SourceNames")), TEXT("1"));
+    G.If(G.Calc(TEXT("BooleanAND"), Single, Not(G, G.Get(TEXT("ByKind")))), [&] {
+        G.If(G.Str(TEXT("EqualEqual_StrStr"), {{TEXT("A"), G.At(TEXT("SourceNames"), TEXT("0"))}, {TEXT("B"), Source}}), [&] {
+            Visible(G, TEXT("RankLegend"), false);
+            Visible(G, TEXT("BriefPools"), true);
+            Label(G, TEXT("BriefStat0"), LocalText(G, TEXT("Health"), TEXT("生命")));
+            Label(G, TEXT("BriefStat1"), LocalText(G, TEXT("Shield"), TEXT("护盾")));
+            Label(G, TEXT("BriefLoss0"), Number(G, G.Get(TEXT("SnapshotHp"))));
+            Label(G, TEXT("BriefLoss1"), Number(G, G.Get(TEXT("SnapshotShield"))));
+        });
+    });
     // Even in type mode the fatal hit uses the source dictionary and its colors.
     auto* Id = Port(G.Array(TEXT("Array_Find"), TEXT("Sources"), {{TEXT("ItemToFind"), Source}}), TEXT("ReturnValue"));
     G.If(G.Calc(TEXT("GreaterEqual_IntInt"), Id, TEXT("0")), [&] {
@@ -148,7 +160,7 @@ void PresentFace(FRecapGraph& G)
         Copy(TEXT("BriefTime"), TEXT("WindowLabel"));
         Copy(TEXT("BriefHit"), TEXT("LastHitLabel"));
         Copy(TEXT("BriefName"), TEXT("LastHit"));
-        Copy(TEXT("BriefAction"), TEXT("DetailButtonText"));
+        Label(G, TEXT("BriefAction"), LocalText(G, TEXT("Details"), TEXT("详情")));
         Copy(TEXT("BriefHint"), TEXT("DetailHint"));
         // Historical ranges must never inherit a previous fatal icon or color.
         Visible(G, TEXT("BriefIcon"), false);

@@ -134,24 +134,29 @@ void RecapSummary(UBlueprint* BP)
 // Navigate without pausing the live game or disturbing the damage queue.
 void ReviewControls(UBlueprint* BP)
 {
-    for (int32 Rank = 0; Rank < DetailRows; ++Rank)
-    {
-        auto D = RecapFunction(BP, *RowName(TEXT("FilterRow"), Rank));
+    const auto Filter = [&](int32 Rank, bool Leader) {
+        const bool Types = Leader && Rank == 1;
+        auto D = RecapFunction(BP, *RowName(Leader ? TEXT("FilterLeader") : TEXT("FilterRow"), Rank));
         D.If(Not(D, AltHeld(D)), [&] { D.Return(); });
         D.If(Not(D, D.Get(TEXT("Expanded"))), [&] { D.Return(); });
         D.If(D.Get(TEXT("Drilling")), [&] {
             D.Set(TEXT("Drilling"), TEXT("false"));
         }, [&] {
-            auto* Id = D.At(TEXT("DisplayIds"), FString::FromInt(Rank));
+            auto* Id = Leader ? D.At(*HubField(Types, TEXT("HubOrder")), TEXT("0"))
+                              : D.At(TEXT("DisplayIds"), FString::FromInt(Rank));
             D.If(D.Calc(TEXT("Less_IntInt"), Id, TEXT("0")), [&] { D.Return(); });
             D.Set(TEXT("FilterId"), Id);
-            D.Set(TEXT("FocusName"), D.At(TEXT("PaletteNames"), Id));
+            auto* Names = Leader ? (Types ? TEXT("Kinds") : TEXT("Sources")) : TEXT("PaletteNames");
+            D.Set(TEXT("FocusName"), D.At(Names, Id));
+            if (Leader) D.Set(TEXT("ByKind"), Types ? TEXT("true") : TEXT("false"));
             D.Set(TEXT("Drilling"), TEXT("true"));
         });
         D.Set(TEXT("ByKind"), Not(D, D.Get(TEXT("ByKind"))));
         D.Set(TEXT("WaveReady"), TEXT("false"));
         D.Local(TEXT("RenderRecap"));
-    }
+    };
+    for (int32 Rank = 0; Rank < DetailRows; ++Rank) Filter(Rank, false);
+    for (int32 Axis = 0; Axis < 2; ++Axis) Filter(Axis, true);
     auto Chart = RecapFunction(BP, TEXT("ToggleChart"));
     Chart.If(Not(Chart, AltHeld(Chart)), [&] { Chart.Return(); });
     Chart.Set(TEXT("ChartPools"), Not(Chart, Chart.Get(TEXT("ChartPools"))));
@@ -213,6 +218,8 @@ void BindReview(FRecapGraph& G)
 {
     for (int32 Rank = 0; Rank < DetailRows; ++Rank)
         BindControl(G, *RowName(TEXT("Drill"), Rank), *RowName(TEXT("FilterRow"), Rank));
+    for (int32 Axis = 0; Axis < 2; ++Axis)
+        BindControl(G, *RowName(TEXT("FocusLeader"), Axis), *RowName(TEXT("FilterLeader"), Axis));
     BindControl(G, TEXT("AutoButton"), TEXT("AutoFight"));
     BindControl(G, TEXT("ChartButton"), TEXT("ToggleChart"));
     BindControl(G, TEXT("LifeButton"), TEXT("ShowLife"));

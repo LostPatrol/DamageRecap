@@ -445,6 +445,10 @@ void TimelineControls(UBlueprint* BP)
         auto* Field = Time ? TEXT("TimelineOpen") : TEXT("ByKind");
         G.If(AltHeld(G), [&] {
             G.Set(Field, Not(G, G.Get(Field)));
+            if (Time) G.If(G.Get(TEXT("Browsing")), [&] {
+                G.Set(TEXT("ShowPrefs"), TEXT("false"));
+                G.Set(TEXT("DragHud"), TEXT("false"));
+            });
             if (!Time) G.Set(TEXT("Drilling"), TEXT("false"));
             if (!Time) G.Set(TEXT("WaveReady"), TEXT("false"));
             G.Local(TEXT("RenderRecap"));
