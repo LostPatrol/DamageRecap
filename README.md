@@ -29,9 +29,9 @@ In **1.2**, open **HUD** in the expanded view to change either default key or re
 
 <img src="docs/range-en.gif" width="44%" alt="Select a time range and switch from sources to damage types"> <img src="docs/range.gif" width="44%" alt="调整时间区间，按来源或类型复盘">
 
-**1.3.0 test build** · Last Mission shows sources and damage types side by side. Click **Remaining +** in either list to expand it, scroll that list, then use **Show less** in its header. Click a row to filter both lists, then click again to return. The timeline button switches the chart and ring between sources and types.
+**1.3.0 test build** · Last Mission opens with the top damage source and type above the two rankings. Select **Details** to open the timeline and replay controls. Hiding them keeps your selected interval and filters. Click **Remaining +** in either list to expand it, scroll that list, then use **Show less** in its header. Click a row to filter both lists, then click again to return. The timeline button switches the chart and ring between sources and types.
 
-**1.3.0 测试版** · 上局复盘并排显示来源和类型。点击任一列的 **其余合计 +** 展开，滚轮单独滚动这一列，点表头的 **收起** 恢复。点条目筛选两列，再点一次返回。时间轴旁的按钮可切换柱图和圆环的分组。
+**1.3.0 测试版** · 上局复盘默认突出显示承伤最多的来源和类型，下方并排展示两列排名。点击 **详细复盘** 查看时间轴和回放控件。收起后保留选区和筛选。点击任一列的 **其余合计 +** 展开，滚轮单独滚动这一列，点表头的 **收起** 恢复。点条目筛选两列，再点一次返回。时间轴旁的按钮可切换柱图和圆环的分组。
 
 ## Share a mission / 分享上局
 

@@ -11,7 +11,7 @@ function Write-PurePackage($PakPath) {
     $dist = Join-Path $root 'dist'
     $null = New-Item -ItemType Directory -Path $dist -Force
     # Rename the package only. Keep the asset paths stable for saved HUD preferences.
-    $output = Join-Path $dist 'DamageRecap-1.3.0-test.4.zip'
+    $output = Join-Path $dist 'DamageRecap-1.3.0-test.5.zip'
     $staged = Join-Path $dist ([IO.Path]::GetRandomFileName())
     try {
         $archive = [IO.Compression.ZipFile]::Open($staged, [IO.Compression.ZipArchiveMode]::Create)
@@ -82,7 +82,7 @@ Invoke-Stage $editor 'registry' ($author + @("-RegistryInput=$cook/FSD/AssetRegi
 $response = Join-Path $run 'PakFiles.txt'
 $entries = @('"{0}/AssetRegistry.bin" "../../../FSD/AssetRegistry.bin"' -f $run)
 foreach ($asset in 'InitCave','InitSpacerig','BP_RecapSettings','BP_LastRecap','WBP_PureDownedRecap',
-    'BP_RecapHub','WBP_MissionPage','WBP_OptionsPage','WBP_HubCanvas','T_Hub','T_Face','T_Brief','T_Arc','T_BriefArc','T_Trim','T_Badges','T_Share') {
+    'BP_RecapHub','WBP_MissionPage','WBP_OptionsPage','WBP_HubCanvas','T_Hub','T_Face','T_Brief','T_Arc','T_BriefArc','T_Trim','T_Badges','T_TopBadges','T_Share') {
     foreach ($ext in 'uasset','uexp') {
         $relative = "Content/DownedRecapPak/$asset.$ext"
         $entry = Join-Path $cook "FSD/$relative"

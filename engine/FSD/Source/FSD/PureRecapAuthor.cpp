@@ -559,7 +559,7 @@ bool WriteRegistry(const FString& InputPath, const FString& OutputPath)
     if (!Input || !Registry.Load(*Input)) return false;
     TSet<FName> Packages{FName(CavePath), FName(RigPath), FName(WidgetPath), FName(PrefPath), FName(ArchivePath)};
     for (auto* Path : {HubActorPath, MissionPath, OptionsPath, ScreenPath}) Packages.Add(FName(Path));
-    for (auto* Suffix : {TEXT("Face"), TEXT("Brief"), TEXT("Arc"), TEXT("BriefArc"), TEXT("Trim"), TEXT("Badges"), TEXT("Hub"), TEXT("Share")})
+    for (auto* Suffix : {TEXT("Face"), TEXT("Brief"), TEXT("Arc"), TEXT("BriefArc"), TEXT("Trim"), TEXT("Badges"), TEXT("TopBadges"), TEXT("Hub"), TEXT("Share")})
         Packages.Add(FName(*(FString(ArtPath) + Suffix)));
     FAssetRegistrySerializationOptions Options;
     Options.bSerializeAssetRegistry = true;

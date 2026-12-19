@@ -45,6 +45,7 @@ struct FHubArt
         AddLabel(Tree, Area, Caption, X + 5 + Inset, Y, W - 10 - Inset, H, Size, Color, TEXT(""), HAlign_Center, 15, true);
     }
 
+    void Highlights(UCanvasPanel* Page) const;
     void Chart(UCanvasPanel* Page) const;
     void Ranking(UCanvasPanel* Page) const;
     void Controls(UCanvasPanel* Page) const;
@@ -75,7 +76,11 @@ void FHubArt::Ranking(UCanvasPanel* Page) const
 
     AddLabel(Tree, Page, TEXT("Primary"), 52, 107, 116, 61, 36, Ink, TEXT(""), HAlign_Center, 0, true);
     AddLabel(Tree, Page, TEXT("TotalLabel"), 61, 163, 98, 26, 14, Soft, TEXT(""), HAlign_Center, 70);
-    AddLabel(Tree, Page, TEXT("Context"), 8, 235, 204, 27, 14, Soft, TEXT(""), HAlign_Center);
+    auto* Note = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("ContextGroup"));
+    Note->bIsVariable = true;
+    Note->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Place(Page, Note, 8, 235, 204, 27);
+    AddLabel(Tree, Note, TEXT("Context"), 0, 0, 204, 27, 14, Soft, TEXT(""), HAlign_Center);
     AddLabel(Tree, Page, TEXT("NoHits"), 23, 407, 1034, 50, 19, Soft, TEXT(""), HAlign_Center);
     Paint(Tree, Page, 224, 52, 832, 36, HubShade);
     for (int i = 0; i < 3; ++i)
@@ -89,18 +94,28 @@ void FHubArt::Ranking(UCanvasPanel* Page) const
         AddLabel(Tree, Page, i == 0 ? TEXT("HealthPool") : i == 1 ? TEXT("ShieldPool") : TEXT("DownValue"),
                  X + 166, 52, 92, 36, 19, Tint, TEXT(""), HAlign_Right, 0, true);
     }
+    // Stretch the scroll tracks and hit regions with the extra room on the folded page.
+    auto* Lists = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Rankings"));
+    Lists->bIsVariable = true;
+    Lists->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    Place(Page, Lists, 0, 243, 1080, 304);
+    const auto FillRows = [&](UWidget* Item, float X, float Width) {
+        auto* Slot = Lists->AddChildToCanvas(Item);
+        Slot->SetAnchors(FAnchors(0, 0, 0, 1));
+        Slot->SetOffsets(FMargin(X, 31, Width, 0));
+    };
     for (bool Types : {false, true})
     {
         const int X = Types ? 552 : 22;
-        Paint(Tree, Page, X, 313, 506, 30, HubShade);
-        Paint(Tree, Page, X, 313, 5, 30, Accent);
-        AddLabel(Tree, Page, *HubField(Types, TEXT("AxisLabel")), X + 14, 313, 114, 30, 16, Accent, TEXT(""), HAlign_Left, 0, true);
-        AddLabel(Tree, Page, *HubField(Types, TEXT("AmountLabel")), X + 247, 313, 83, 30, 15, Soft, TEXT(""), HAlign_Right, 0, true);
-        AddLabel(Tree, Page, *HubField(Types, TEXT("RatioLabel")), X + 410, 313, 85, 30, 15, Soft, TEXT(""), HAlign_Right, 0, true);
+        Paint(Tree, Lists, X, 0, 506, 30, HubShade);
+        Paint(Tree, Lists, X, 0, 5, 30, Accent);
+        AddLabel(Tree, Lists, *HubField(Types, TEXT("AxisLabel")), X + 14, 0, 114, 30, 16, Accent, TEXT(""), HAlign_Left, 0, true);
+        AddLabel(Tree, Lists, *HubField(Types, TEXT("AmountLabel")), X + 247, 0, 83, 30, 15, Soft, TEXT(""), HAlign_Right, 0, true);
+        AddLabel(Tree, Lists, *HubField(Types, TEXT("RatioLabel")), X + 410, 0, 85, 30, 15, Soft, TEXT(""), HAlign_Right, 0, true);
         auto* Fold = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), *HubField(Types, TEXT("CollapseBox")));
         Fold->bIsVariable = true;
         Fold->SetVisibility(ESlateVisibility::Collapsed);
-        Place(Page, Fold, X + 134, 315, 108, 26);
+        Place(Lists, Fold, X + 134, 2, 108, 26);
         Key(Fold, *HubField(Types, TEXT("CollapseList")), *HubField(Types, TEXT("ShowLess")), 0, 0, 108, 26,
             FLinearColor(.14f, .087f, .021f), Accent, 14);
 
@@ -110,7 +125,7 @@ void FHubArt::Ranking(UCanvasPanel* Page) const
         Frame->SetPadding(FMargin(0));
         Frame->SetVerticalAlignment(VAlign_Top);
         Frame->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-        Place(Page, Frame, X, 344, 498, 203);
+        FillRows(Frame, X, 498);
         auto* Stack = Tree->ConstructWidget<UVerticalBox>();
         Frame->SetContent(Stack);
         for (int n = 0; n < DetailRows; ++n)
@@ -156,8 +171,45 @@ void FHubArt::Ranking(UCanvasPanel* Page) const
             .SetNormalBarImage(FSlateColorBrush(HubLine))
             .SetHoveredBarImage(FSlateColorBrush(HubButton))
             .SetBarThickness(4);
-        Place(Page, Scroll, X + 498, 344, 22, 203);
+        FillRows(Scroll, X + 498, 22);
     }
+}
+
+// The summary and timeline occupy the same space. Keep their toggle outside both layers.
+void FHubArt::Highlights(UCanvasPanel* Page) const
+{
+    auto* Tops = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("TopGroup"));
+    Tops->bIsVariable = true;
+    Tops->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Place(Page, Tops, 224, 88, 832, 105);
+    Paint(Tree, Tops, 415, 12, 1, 84, HubLine);
+    auto* Medal = StockTexture(TEXT("/Game/UI/Art/Icons/Icons_Specials/Icons_Special_MedalOfHonor"));
+    for (int i = 0; i < 2; ++i)
+    {
+        const int X = i * 416 + 24;
+        auto* Award = Tree->ConstructWidget<UImage>();
+        Award->SetBrushFromTexture(Medal);
+        Award->SetColorAndOpacity(Accent);
+        Place(Tops, Award, X, 8, 24, 24);
+        AddLabel(Tree, Tops, *RowName(TEXT("TopAxis"), i), X + 32, 6, 230, 28, 15, Accent, TEXT(""), HAlign_Left, 20, true);
+        auto* Icon = Tree->ConstructWidget<UImage>(UImage::StaticClass(), *RowName(TEXT("TopIcon"), i));
+        Icon->bIsVariable = true;
+        Place(Tops, Icon, X, 41, 52, 52);
+        AddLabel(Tree, Tops, *RowName(TEXT("TopName"), i), X + 72, 35, 292, 31, 18, Ink, TEXT(""), HAlign_Left, 0, true);
+        AddLabel(Tree, Tops, *RowName(TEXT("TopAmount"), i), X + 72, 65, 133, 32, 18, Ink, TEXT(""), HAlign_Left, 0, true);
+        ShareLabel(Tree, Tops, TEXT("TopShare"), i, X + 239, 63, 129, 34, 21);
+    }
+
+    auto* Return = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("ReturnGroup"));
+    Return->bIsVariable = true;
+    Return->SetVisibility(ESlateVisibility::Collapsed);
+    Place(Page, Return, 248, 199, 182, 31);
+    Key(Return, TEXT("ReturnFilter"), TEXT("ReturnLabel"), 0, 0, 182, 31, HubShade, Accent, 15);
+    auto* Toggle = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("ReviewControl"));
+    Toggle->bIsVariable = true;
+    Toggle->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    Place(Page, Toggle, 538, 199, 204, 31);
+    Key(Toggle, TEXT("ReviewToggle"), TEXT("ReviewCaption"), 0, 0, 204, 31, FLinearColor(.13f, .085f, .023f), Accent, 16);
 }
 
 void FHubArt::Chart(UCanvasPanel* Page) const
@@ -192,11 +244,10 @@ void FHubArt::Chart(UCanvasPanel* Page) const
         AddLabel(Tree, Page, NAME_None, Start, 223, 39, 33, 20, Accent, Left ? TEXT("<") : TEXT(">"), HAlign_Center, 0, true);
     }
     AddLabel(Tree, Page, TEXT("Readout"), 222, 251, 834, 22, 14, Soft, TEXT(""), HAlign_Center);
-    Paint(Tree, Page, 22, 274, 1036, 1, HubLine);
-    Key(Page, TEXT("LifeButton"), TEXT("LifeButtonText"), 23, 278, 161, 31, HubShade);
-    Key(Page, TEXT("AutoButton"), TEXT("AutoButtonText"), 191, 278, 130, 31, HubShade);
-    Key(Page, TEXT("ChartButton"), TEXT("ChartButtonText"), 395, 278, 150, 31, HubButton, Accent);
-    Key(Page, TEXT("PeakButton"), TEXT("PeakButtonText"), 552, 278, 150, 31, HubButton, Accent);
+    Key(Page, TEXT("LifeButton"), TEXT("LifeButtonText"), 23, 278, 143, 31, HubShade);
+    Key(Page, TEXT("AutoButton"), TEXT("AutoButtonText"), 173, 278, 115, 31, HubShade);
+    Key(Page, TEXT("ChartButton"), TEXT("ChartButtonText"), 295, 278, 123, 31, HubButton, Accent);
+    Key(Page, TEXT("PeakButton"), TEXT("PeakButtonText"), 662, 278, 107, 31, HubButton, Accent);
     Key(Page, TEXT("PlayButton"), TEXT("PlayButtonText"), 776, 278, 172, 31, Accent, Black, 17, 24);
     Symbol(Page, 3, 800, 279, TEXT("PlayGlyph"));
     Symbol(Page, 4, 800, 279, TEXT("PauseGlyph"));
@@ -290,7 +341,12 @@ UClass* MakeHubCanvas(UTexture2D* Sheet)
         if (Review)
         {
             Art.Ranking(Area);
-            Art.Chart(Area);
+            auto* Details = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HubDetails"));
+            Details->bIsVariable = true;
+            Details->SetVisibility(ESlateVisibility::Collapsed);
+            Place(Area, Details, 0, 0, 1080, 550);
+            Art.Chart(Details);
+            Art.Highlights(Area);
         }
         else
             Art.Controls(Area);
@@ -507,6 +563,68 @@ void HubRanking(UBlueprint* BP)
     Rank(TEXT("true"));
 }
 
+// Read rank zero, not the first visible slot. Scrolling and folding never change the leaders.
+void HubHighlights(FRecapGraph& G, Pin* HasDamage)
+{
+    auto* Open = G.Get(TEXT("TimelineOpen"));
+    const auto Move = [&](const TCHAR* Key, const TCHAR* X, const TCHAR* Y) {
+        auto* Slot = G.Value(UWidgetLayoutLibrary::StaticClass(), TEXT("SlotAsCanvasSlot"), {{TEXT("Widget"), ScreenItem(G, Key)}});
+        auto* Position = G.Value(Math::StaticClass(), TEXT("MakeVector2D"), {{TEXT("X"), X}, {TEXT("Y"), Y}});
+        G.Call(UCanvasPanelSlot::StaticClass(), TEXT("SetPosition"), {{TEXT("InPosition"), Position}}, Slot);
+        return Slot;
+    };
+    const auto Arrange = [&](bool Detailed) {
+        Move(TEXT("ReviewControl"), Detailed ? TEXT("438") : TEXT("538"), Detailed ? TEXT("278") : TEXT("199"));
+        Move(TEXT("ContextGroup"), Detailed ? TEXT("8") : TEXT("830"), Detailed ? TEXT("235") : TEXT("201"));
+        auto* Lists = Move(TEXT("Rankings"), TEXT("0"), Detailed ? TEXT("313") : TEXT("243"));
+        auto* Size = G.Value(Math::StaticClass(), TEXT("MakeVector2D"),
+            {{TEXT("X"), TEXT("1080")}, {TEXT("Y"), Detailed ? TEXT("234") : TEXT("304")}});
+        G.Call(UCanvasPanelSlot::StaticClass(), TEXT("SetSize"), {{TEXT("InSize"), Size}}, Lists);
+    };
+    auto* Height = PickNumber(G, Open, TEXT("29"), TEXT("39"));
+    for (int i = 0; i < DetailRows * 2; ++i)
+        G.Call(USizeBox::StaticClass(), TEXT("SetHeightOverride"), {{TEXT("InHeightOverride"), Height}},
+               ScreenItem(G, *RowName(TEXT("Band"), i)));
+    ScreenText(G, TEXT("ReviewCaption"), PickText(G, Open,
+        LocalText(G, TEXT("▲  Hide details"), TEXT("▲  收起详情")), LocalText(G, TEXT("▼  Details"), TEXT("▼  详细复盘"))));
+    G.If(Open, [&] {
+        Arrange(true);
+        ScreenShow(G, TEXT("HubDetails"), TEXT("SelfHitTestInvisible"));
+        ScreenShow(G, TEXT("TopGroup"), TEXT("Collapsed"));
+        ScreenShow(G, TEXT("ReturnGroup"), TEXT("Collapsed"));
+    }, [&] {
+        Arrange(false);
+        ScreenShow(G, TEXT("HubDetails"), TEXT("Collapsed"));
+        G.If(G.Get(TEXT("Drilling")), [&] {
+            ScreenShow(G, TEXT("ReturnGroup"), TEXT("SelfHitTestInvisible"));
+            ScreenText(G, TEXT("ReturnLabel"), LocalText(G, TEXT("‹  Clear filter"), TEXT("‹  清除筛选")));
+        }, [&] { ScreenShow(G, TEXT("ReturnGroup"), TEXT("Collapsed")); });
+        G.If(HasDamage, [&] {
+            ScreenShow(G, TEXT("TopGroup"), TEXT("HitTestInvisible"));
+            ScreenText(G, TEXT("TopAxis0"), LocalText(G, TEXT("Source"), TEXT("来源")));
+            ScreenText(G, TEXT("TopAxis1"), LocalText(G, TEXT("Type"), TEXT("类型")));
+            auto* LargeAtlas = RecapTexture(TEXT("TopBadges"), BadgeColumns * 48, BadgeRows * 48);
+            for (int i = 0; i < 2; ++i)
+            {
+                const auto First = [&](const TCHAR* Key) { return G.At(*HubField(i != 0, Key), TEXT("0")); };
+                auto* Id = First(TEXT("HubOrder"));
+                auto* Tone = G.At(i ? TEXT("KindColors") : TEXT("SourceColors"), Id);
+                auto* PaintTop = G.Local(TEXT("PaintIcon"), {{TEXT("TargetIcon"), ScreenItem(G, *RowName(TEXT("TopIcon"), i))},
+                    {TEXT("Emblem"), G.At(i ? TEXT("KindIcons") : TEXT("SourceIcons"), Id)},
+                    {TEXT("Tone"), Tone}, {TEXT("SlotId"), Id}, {TEXT("Side"), TEXT("52")},
+                    {TEXT("ShowSource"), i ? TEXT("false") : TEXT("true")}});
+                Port(PaintTop, TEXT("LargeAtlas"))->DefaultObject = LargeAtlas;
+                ScreenText(G, *RowName(TEXT("TopName"), i), G.At(i ? TEXT("KindLabels") : TEXT("SourceLabels"), Id));
+                ScreenText(G, *RowName(TEXT("TopAmount"), i), Number(G, First(TEXT("HubAmounts"))));
+                auto* Share = G.Str(TEXT("Conv_IntToString"), {{TEXT("InInt"), First(TEXT("HubShares"))}});
+                ScreenText(G, *RowName(TEXT("TopShare"), i), Join(G, Share, TEXT("%")));
+                G.Call(UBorder::StaticClass(), TEXT("SetContentColorAndOpacity"), {{TEXT("InContentColorAndOpacity"), Tone}},
+                       ScreenItem(G, *(RowName(TEXT("TopShare"), i) + TEXT("Tint"))));
+            }
+        }, [&] { ScreenShow(G, TEXT("TopGroup"), TEXT("Collapsed")); });
+    });
+}
+
 void HubSummary(FRecapGraph& G)
 {
     const auto Copy = [&](const TCHAR* Field) {
@@ -547,8 +665,10 @@ void HubSummary(FRecapGraph& G)
         ScreenText(G, *HubField(Types, TEXT("RatioLabel")), LocalText(G, TEXT("Share"), TEXT("占比")));
         ScreenText(G, *HubField(Types, TEXT("ShowLess")), LocalText(G, TEXT("−  Show less"), TEXT("−  收起")));
     }
-    auto* Count = G.Length(TEXT("HubOrder"));
-    G.If(G.Calc(TEXT("Greater_IntInt"), Count, TEXT("0")), [&] { ScreenShow(G, TEXT("Ring"), TEXT("HitTestInvisible")); },
+    auto* HasDamage = G.Calc(TEXT("BooleanAND"), G.Calc(TEXT("Greater_IntInt"), G.Length(TEXT("HubOrder")), TEXT("0")),
+        G.Calc(TEXT("Greater_IntInt"), G.Length(TEXT("TypeHubOrder")), TEXT("0")));
+    HubHighlights(G, HasDamage);
+    G.If(HasDamage, [&] { ScreenShow(G, TEXT("Ring"), TEXT("HitTestInvisible")); },
          [&] { ScreenShow(G, TEXT("Ring"), TEXT("Collapsed")); });
 }
 

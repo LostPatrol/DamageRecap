@@ -102,6 +102,8 @@ void EnsureScreen(FRecapGraph& G)
                         USlider::StaticClass(), TEXT("OnValueChanged"), true);
         }
         Click(TEXT("ModeButton"), TEXT("ToggleMode"));
+        Click(TEXT("ReturnFilter"), TEXT("ToggleMode"));
+        Click(TEXT("ReviewToggle"), TEXT("ToggleTimeline"));
         Click(TEXT("Short"), TEXT("ShortRange"));
         Click(TEXT("Wide"), TEXT("WideRange"));
         Click(TEXT("All"), TEXT("AllRange"));
@@ -167,7 +169,7 @@ void EmbedReview(UBlueprint* BP)
             Visible(Open, TEXT("Spread"), true, true);
             Open.Set(TEXT("Browsing"), TEXT("true"));
             Open.Set(TEXT("Expanded"), TEXT("true"));
-            Open.Set(TEXT("TimelineOpen"), TEXT("true"));
+            Open.Set(TEXT("TimelineOpen"), TEXT("false"));
             StartReview(Open);
             HideReview(Close);
             Visible(Close, TEXT("Spread"), false);

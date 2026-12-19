@@ -442,7 +442,6 @@ void TimelineControls(UBlueprint* BP)
     for (bool Time : {true, false})
     {
         auto G = RecapFunction(BP, Time ? TEXT("ToggleTimeline") : TEXT("ToggleMode"));
-        if (Time) G.If(G.Get(TEXT("HubReview")), [&] { G.Return(); });
         auto* Field = Time ? TEXT("TimelineOpen") : TEXT("ByKind");
         G.If(AltHeld(G), [&] {
             G.Set(Field, Not(G, G.Get(Field)));

@@ -87,6 +87,7 @@ void MakeIconPainter(UBlueprint* BP)
     auto G = RecapFunction(BP, TEXT("PaintIcon"), {
         {TEXT("TargetIcon"), RecapType(K2::PC_Object, UImage::StaticClass())},
         {TEXT("Emblem"), RecapType(K2::PC_Object, UTexture2D::StaticClass())},
+        {TEXT("LargeAtlas"), RecapType(K2::PC_Object, UTexture2D::StaticClass())},
         {TEXT("Tone"), RecapType(K2::PC_Struct, TBaseStructure<FLinearColor>::Get())},
         {TEXT("SlotId"), RecapType(K2::PC_Int)}, {TEXT("Side"), RecapType(K2::PC_Int)},
         {TEXT("ShowSource"), RecapType(K2::PC_Boolean)}});
@@ -102,6 +103,10 @@ void MakeIconPainter(UBlueprint* BP)
     // Atlas cells include a transparent gutter. Enlarge the ink without moving the text.
     const auto PaintCell = [&](Pin* Brush) {
         PaintBrush(Brush, TEXT("1.14"), TEXT("1.14"));
+        auto* Large = RecapInput(G, TEXT("LargeAtlas"));
+        G.If(G.Valid(Large), [&] {
+            G.Call(UImage::StaticClass(), TEXT("SetBrushResourceObject"), {{TEXT("ResourceObject"), Large}}, Image);
+        });
         auto* Size = G.Value(Math::StaticClass(), TEXT("MakeVector2D"), {{TEXT("X"), Side}, {TEXT("Y"), Side}});
         G.Call(UImage::StaticClass(), TEXT("SetBrushSize"), {{TEXT("DesiredSize"), Size}}, Image);
         G.Return();

@@ -3,7 +3,6 @@ using namespace System.Drawing
 using namespace System.Drawing.Drawing2D
 
 # Cell and grid dimensions must match PureRecapBadges.inl.
-$cell = 24
 $badgeColumns = 5
 $badgeRows = 5
 # Each outline is measured on a 48-unit grid, including the transparent gutter.
@@ -48,7 +47,7 @@ function Add-BadgePath([string]$Outline) {
     } finally { $path.Dispose() }
 }
 
-Write-RecapTexture 'T_Badges' ($cell * $badgeColumns) ($cell * $badgeRows) {
+$badgeShapes = {
     # Grunt. Rounded abdomen, small rear legs and long angled forelegs.
     Add-RecapBadge 0 {
         Add-BadgePath 'M 5 14 6 8 C 9 3 19 2 24 7 27 12 18 11 11 16
@@ -288,3 +287,9 @@ Write-RecapTexture 'T_Badges' ($cell * $badgeColumns) ($cell * $badgeRows) {
         Add-BadgePath 'M 9 27 C 18 36 30 34 38 41 30 41 20 38 28 42 36 46 23 45 18 42 10 44 14 38'
     }
 }
+
+# Rasterize the same outlines at both display sizes, keeping HUD and export UVs unchanged.
+$cell = 24
+Write-RecapTexture 'T_Badges' ($cell * $badgeColumns) ($cell * $badgeRows) $badgeShapes
+$cell = 48
+Write-RecapTexture 'T_TopBadges' ($cell * $badgeColumns) ($cell * $badgeRows) $badgeShapes
