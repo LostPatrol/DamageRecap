@@ -208,7 +208,7 @@ void FHubArt::Highlights(UCanvasPanel* Page) const
     auto* Toggle = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("ReviewControl"));
     Toggle->bIsVariable = true;
     Toggle->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-    Place(Page, Toggle, 538, 199, 204, 31);
+    Place(Page, Toggle, 438, 199, 204, 31);
     Key(Toggle, TEXT("ReviewToggle"), TEXT("ReviewCaption"), 0, 0, 204, 31, FLinearColor(.13f, .085f, .023f), Accent, 16);
 }
 
@@ -574,7 +574,7 @@ void HubHighlights(FRecapGraph& G, Pin* HasDamage)
         return Slot;
     };
     const auto Arrange = [&](bool Detailed) {
-        Move(TEXT("ReviewControl"), Detailed ? TEXT("438") : TEXT("538"), Detailed ? TEXT("278") : TEXT("199"));
+        Move(TEXT("ReviewControl"), TEXT("438"), Detailed ? TEXT("278") : TEXT("199"));
         Move(TEXT("ContextGroup"), Detailed ? TEXT("8") : TEXT("830"), Detailed ? TEXT("235") : TEXT("201"));
         auto* Lists = Move(TEXT("Rankings"), TEXT("0"), Detailed ? TEXT("313") : TEXT("243"));
         auto* Size = G.Value(Math::StaticClass(), TEXT("MakeVector2D"),
