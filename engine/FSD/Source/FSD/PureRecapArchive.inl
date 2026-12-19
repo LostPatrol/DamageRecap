@@ -6,7 +6,7 @@ const TCHAR* const ArchivePath = TEXT("/Game/DownedRecapPak/BP_LastRecap");
 const TCHAR* const ArchiveSlot = TEXT("LostPatrol_DownedRecap_Last_1");
 // Only value data needed by the query and replay graphs. Never retain world or UI objects.
 const TCHAR* const ArchiveFields[] = {
-    TEXT("JoinedAt"), TEXT("BrowseTime"), TEXT("Losses"), TEXT("SourceIds"), TEXT("KindIds"),
+    TEXT("Settled"), TEXT("JoinedAt"), TEXT("BrowseTime"), TEXT("Losses"), TEXT("SourceIds"), TEXT("KindIds"),
     TEXT("Sources"), TEXT("Kinds"), TEXT("PlayerNames"), TEXT("PlayerClasses"),
     TEXT("TotalHp"), TEXT("TotalShield"), TEXT("HpPrefix"), TEXT("ShieldPrefix"),
     TEXT("SourcePrefix"), TEXT("KindPrefix"), TEXT("SourceEnds"), TEXT("KindEnds"),

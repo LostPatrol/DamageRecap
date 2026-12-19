@@ -29,6 +29,18 @@ In **1.2**, open **HUD** in the expanded view to change either default key or re
 
 <img src="docs/range-en.gif" width="44%" alt="Select a time range and switch from sources to damage types"> <img src="docs/range.gif" width="44%" alt="调整时间区间，按来源或类型复盘">
 
+## Share a mission / 分享上局
+
+**1.3.0 test build** · After a successful or failed mission, return to the Space Rig and open **Mod Hub → Damage Recap → Last Mission → Save mission PNG**. Each click saves a new 1440-pixel-wide PNG in `FSD/Saved/DamageRecap/`. It covers the entire locally recorded mission, even during replay or when zoomed in. The source and damage type rankings appear side by side. Each shows up to seven rows. Longer lists show the top six and a combined remainder. Player names are grouped under **Friendly fire**. Nothing is uploaded.
+
+**1.3.0 测试版** · 任务成功或失败并返回空间站后，在 **Mod Hub → Damage Recap → Last Mission** 点击 **生成整局分享图**。每次保存一张宽 1440 像素的 PNG 到游戏目录下的 `FSD/Saved/DamageRecap/`。图片并排展示整局伤害来源和伤害类型的排名、数值和占比，缩放和回放不影响结果。每列最多七行，超过七项时保留前六项，其余合计。队友昵称合并为「队友误伤」。图片仅保存在本地。
+
+The button is only available in Mod Hub. Older records and incomplete missions remain viewable without export. Entering a new cave clears the record and keeps your PNGs.
+
+仅 Mod Hub 提供此按钮。旧版记录和未确认结算的记录仍可查看。进入下一次任务会清除上局记录，已经保存的图片会保留。
+
+[中文示例](docs/share-zh.png) · [English example](docs/share-en.png) · In-game exports with test data / 使用测试数据在游戏内导出。
+
 ## Installation / 安装
 
 1. Download the ZIP from [Releases](https://github.com/LostPatrol/DamageRecap/releases) and extract it. Full mission history requires version 1.1.0 or later.

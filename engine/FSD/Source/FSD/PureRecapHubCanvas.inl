@@ -42,6 +42,12 @@ struct FHubArt
 
 void FHubArt::Ranking(UCanvasPanel* Page) const
 {
+    auto* Share = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("ShareGroup"));
+    Share->bIsVariable = true;
+    Share->SetVisibility(ESlateVisibility::Collapsed);
+    Place(Page, Share, 503, 6, 244, 36);
+    Key(Share, TEXT("SaveCard"), TEXT("SaveLabel"), 0, 0, 244, 36, Accent, Black, 16);
+    CastChecked<UButton>(Tree->FindWidget(TEXT("SaveCard")))->IsFocusable = true;
     Symbol(Page, 0, 766, 10);
     AddLabel(Tree, Page, TEXT("DurationLabel"), 801, 1, 150, 47, 16, Soft);
     AddLabel(Tree, Page, TEXT("DurationValue"), 934, 1, 121, 47, 19, Ink, TEXT(""), HAlign_Right, 0, true);

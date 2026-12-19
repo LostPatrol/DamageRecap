@@ -15,6 +15,8 @@ void SaveBadges(UBlueprint* BP, UTexture2D* Atlas)
     auto* Defaults = Class->GetDefaultObject();
     auto* Names = FindFProperty<FArrayProperty>(Class, TEXT("BadgeKeys"))->ContainerPtrToValuePtr<TArray<FString>>(Defaults);
     auto* Art = FindFProperty<FArrayProperty>(Class, TEXT("BadgeArt"))->ContainerPtrToValuePtr<TArray<FSlateBrush>>(Defaults);
+    auto* Slots = FindFProperty<FArrayProperty>(Class, TEXT("BadgeSlots"))->ContainerPtrToValuePtr<TArray<int32>>(Defaults);
+    Slots->Reset();
     Names->Reset();
     Art->Reset();
 
@@ -34,6 +36,7 @@ void SaveBadges(UBlueprint* BP, UTexture2D* Atlas)
         const FSlateBrush Brush = CellBrush(Slot);
         for (const auto* Key : Keys)
         {
+            Slots->Add(Slot);
             Names->Add(Key);
             Art->Add(Brush);
         }

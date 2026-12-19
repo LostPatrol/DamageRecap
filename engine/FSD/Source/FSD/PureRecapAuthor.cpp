@@ -28,6 +28,9 @@
 #include "Brushes/SlateColorBrush.h"
 #include "EdGraphSchema_K2.h"
 #include "Engine/Texture2D.h"
+#include "Engine/Canvas.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Kismet/KismetRenderingLibrary.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/SaveGame.h"
@@ -246,6 +249,7 @@ void SaveBlueprint(UBlueprint* BP, const TCHAR* Path)
 #include "PureRecapHubCanvas.inl"
 #include "PureRecapPreferences.inl"
 #include "PureRecapArchive.inl"
+#include "PureRecapShare.inl"
 #include "PureRecapHub.inl"
 
 // Cook the owner-local widget with all sampling, attribution and display graphs.
@@ -259,6 +263,7 @@ UClass* MakeWidget()
     ScreenClass = MakeHubCanvas();
     check(FBlueprintEditorUtils::AddMemberVariable(BP, TEXT("HubScreen"), RecapType(K2::PC_Object, ScreenClass)));
     AddWidgetMembers(BP);
+    AddShareMembers(BP);
     auto* Archive = MakeArchive(BP);
     CompileRecap(BP);
     KeyLabels(BP);
@@ -324,6 +329,7 @@ UClass* MakeWidget()
     ReviewControls(BP);
     AutoFight(BP);
     HubChoices(BP);
+    MakeShare(BP);
     CompileRecap(BP);
     OpenArchive(BP);
     UpdateReview(BP);
@@ -535,7 +541,7 @@ bool WriteRegistry(const FString& InputPath, const FString& OutputPath)
     if (!Input || !Registry.Load(*Input)) return false;
     TSet<FName> Packages{FName(CavePath), FName(RigPath), FName(WidgetPath), FName(PrefPath), FName(ArchivePath)};
     for (auto* Path : {HubActorPath, MissionPath, OptionsPath, ScreenPath}) Packages.Add(FName(Path));
-    for (auto* Suffix : {TEXT("Face"), TEXT("Brief"), TEXT("Arc"), TEXT("BriefArc"), TEXT("Trim"), TEXT("Badges"), TEXT("Hub")})
+    for (auto* Suffix : {TEXT("Face"), TEXT("Brief"), TEXT("Arc"), TEXT("BriefArc"), TEXT("Trim"), TEXT("Badges"), TEXT("Hub"), TEXT("Share")})
         Packages.Add(FName(*(FString(ArtPath) + Suffix)));
     FAssetRegistrySerializationOptions Options;
     Options.bSerializeAssetRegistry = true;

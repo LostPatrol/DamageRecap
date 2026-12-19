@@ -152,31 +152,39 @@ void MakeDial(UWidgetTree* Tree, UCanvasPanel* Face)
 }
 
 // Assign integer points once. Tied fractional remainders use frozen palette order.
-void Apportion(UBlueprint* BP)
+void Apportion(UBlueprint* BP, bool Card = false)
 {
-    auto G = RecapFunction(BP, TEXT("Apportion"));
-    G.Array(TEXT("Array_Clear"), TEXT("Shares"));
+    // Card amounts already follow the frozen source order, with player identities combined.
+    auto G = RecapFunction(BP, Card ? TEXT("ApportionCard") : TEXT("Apportion"));
+    const auto* Points = Card ? TEXT("CardShares") : TEXT("Shares");
+    const auto* Rows = Card ? TEXT("CardKeys") : TEXT("SourceNames");
+    const auto* Totals = Card ? TEXT("CardAmounts") : TEXT("SourceTotals");
+    G.Array(TEXT("Array_Clear"), Points);
     G.Array(TEXT("Array_Clear"), TEXT("Remainders"));
-    auto* Total = G.Calc(TEXT("Add_FloatFloat"), G.Get(TEXT("SnapshotHp")), G.Get(TEXT("SnapshotShield")));
+    auto* Total = G.Calc(TEXT("Add_FloatFloat"), G.Get(Card ? TEXT("TotalHp") : TEXT("SnapshotHp")), G.Get(Card ? TEXT("TotalShield") : TEXT("SnapshotShield")));
     G.If(G.Calc(TEXT("LessEqual_FloatFloat"), Total, TEXT("0")), [&] { G.Return(); });
-    G.Loop(TEXT("0"), G.Last(TEXT("PaletteNames")), [&](Pin*) { Append(G, TEXT("Remainders"), TEXT("-1")); });
+    G.Loop(TEXT("0"), G.Last(Card ? Rows : TEXT("PaletteNames")), [&](Pin*) { Append(G, TEXT("Remainders"), TEXT("-1")); });
     G.Set(TEXT("PercentLeft"), TEXT("100"));
-    G.Loop(TEXT("0"), G.Last(TEXT("SourceNames")), [&](Pin* Index) {
-        auto* Ratio = G.Calc(TEXT("Divide_FloatFloat"), G.At(TEXT("SourceTotals"), Index), Total);
+    G.Loop(TEXT("0"), G.Last(Rows), [&](Pin* Index) {
+        auto* Ratio = G.Calc(TEXT("Divide_FloatFloat"), G.At(Totals, Index), Total);
         auto* Exact = G.Calc(TEXT("Multiply_FloatFloat"), Ratio, TEXT("100"));
         auto* Whole = G.Calc(TEXT("FFloor"), Exact);
-        Append(G, TEXT("Shares"), Whole);
-        auto* Tone = PaletteIndex(G, G.At(TEXT("SourceNames"), Index));
+        Append(G, Points, Whole);
+        auto* Tone = Card ? Index : PaletteIndex(G, G.At(Rows, Index));
         G.Put(TEXT("Remainders"), Tone, G.Calc(TEXT("Subtract_FloatFloat"), Exact, Whole));
         G.Set(TEXT("PercentLeft"), G.Calc(TEXT("Subtract_IntInt"), G.Get(TEXT("PercentLeft")), Whole));
     });
     G.Loop(TEXT("1"), G.Get(TEXT("PercentLeft")), [&](Pin*) {
         auto* Max = G.Call(Math::StaticClass(), TEXT("MaxOfFloatArray"), {{TEXT("FloatArray"), G.Get(TEXT("Remainders"))}});
         auto* Tone = Port(Max, TEXT("IndexOfMaxValue"));
-        auto* Key = G.At(TEXT("PaletteNames"), Tone);
-        G.Set(TEXT("BonusIndex"), Port(G.Array(TEXT("Array_Find"), TEXT("SourceNames"), {{TEXT("ItemToFind"), Key}}), TEXT("ReturnValue")));
+        if (Card) G.Set(TEXT("BonusIndex"), Tone);
+        else
+        {
+            auto* Key = G.At(TEXT("PaletteNames"), Tone);
+            G.Set(TEXT("BonusIndex"), Port(G.Array(TEXT("Array_Find"), Rows, {{TEXT("ItemToFind"), Key}}), TEXT("ReturnValue")));
+        }
         auto* Index = G.Get(TEXT("BonusIndex"));
-        G.Put(TEXT("Shares"), Index, G.Calc(TEXT("Add_IntInt"), G.At(TEXT("Shares"), Index), TEXT("1")));
+        G.Put(Points, Index, G.Calc(TEXT("Add_IntInt"), G.At(Points, Index), TEXT("1")));
         G.Put(TEXT("Remainders"), Tone, TEXT("-1"));
     });
 }

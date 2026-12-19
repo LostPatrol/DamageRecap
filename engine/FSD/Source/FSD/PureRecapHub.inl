@@ -64,6 +64,7 @@ void EnsureScreen(FRecapGraph& G)
         };
         for (int i = 0; i < DetailRows; ++i)
             Click(*RowName(TEXT("Drill"), i), *RowName(TEXT("FilterRow"), i));
+        Click(TEXT("SaveCard"), TEXT("SaveMissionCard"));
         Click(TEXT("ExpandList"), TEXT("ShowHubRows"));
         Click(TEXT("CollapseList"), TEXT("FoldHubRows"));
         BindControl(G, TEXT("ListScroll"), TEXT("ScrollHubRows"), USlider::StaticClass(), TEXT("OnValueChanged"), true);
@@ -116,6 +117,10 @@ void EmbedReview(UBlueprint* BP)
         Close.If(Not(Close, Close.Calc(TEXT("BooleanAND"), Close.Get(TEXT("HubActive")), Matching)), [&] { Close.Return(); });
         if (Review)
         {
+            Open.Set(TEXT("ShareDock"), Dock);
+            Open.Local(TEXT("RefreshShare"));
+            Close.Set(TEXT("ShareDock"), TEXT(""));
+            ScreenShow(Close, TEXT("ShareGroup"), TEXT("Collapsed"));
             HideReview(Open);
             Open.Set(TEXT("HubOffset"), TEXT("0"));
             Open.Set(TEXT("HubAll"), TEXT("false"));

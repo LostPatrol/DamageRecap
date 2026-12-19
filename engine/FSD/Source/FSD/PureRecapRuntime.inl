@@ -394,6 +394,14 @@ void Sample(UBlueprint* BP)
 {
     auto G = RecapFunction(BP, TEXT("SampleRecap"), {{TEXT("Owning"), RecapType(K2::PC_Object, APlayerController::StaticClass())}});
     auto* Owning = RecapInput(G, TEXT("Owning"));
+    // EndPlay also runs on disconnect. Only stock post-match counts as settled.
+    auto* State = G.Cast(G.Value(Gameplay::StaticClass(), TEXT("GetGameState")), AFSDGameState::StaticClass());
+    G.If(G.Valid(State), [&] {
+        auto* Phase = G.Str(TEXT("Conv_NameToString"), {{TEXT("InName"), G.Get(TEXT("MatchState"), State, AGameState::StaticClass())}});
+        G.If(EqualText(G, Phase, TEXT("WaitingPostMatch")), [&] {
+            G.Set(TEXT("Settled"), Not(G, G.Get(TEXT("missionAborted"), State, AFSDGameState::StaticClass())));
+        });
+    });
     G.If(Not(G, G.Get(TEXT("Joined"))), [&] {
         G.Set(TEXT("Joined"), TEXT("true"));
         G.Set(TEXT("JoinedAt"), G.Now());

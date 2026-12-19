@@ -5,7 +5,18 @@
 #include "Components/ActorComponent.h"
 #include "GameFramework/Character.h"
 #include "Engine/DataAsset.h"
+#include "GameFramework/GameState.h"
 #include "PureRecapAuthor.generated.h"
+
+// Editor declaration only. The cooked graph reads the local replica.
+UCLASS(BlueprintType)
+class AFSDGameState : public AGameState
+{
+    GENERATED_BODY()
+public:
+    UPROPERTY(BlueprintReadOnly)
+    bool missionAborted = false;
+};
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FHealthChangedSig, float, Health);
 
