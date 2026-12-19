@@ -11,9 +11,9 @@
 
 ## Quick start / 快速上手
 
-> **1.2.1** · With [EMM](https://mod.io/g/drg/m/elytras-mod-manager) installed, press **F7** for EMM and **F8** for the standalone recap by default. In EMM or Mod Hub, select **Damage Recap → Settings** to rebind keys. **Last Mission** appears on the Space Rig once you have a record.
+> With [EMM](https://mod.io/g/drg/m/elytras-mod-manager) installed, press **F7** for EMM and **F8** for the standalone recap by default. In EMM or Mod Hub, select **Damage Recap → Settings** to rebind keys. **Last Mission** appears on the Space Rig once you have a record.
 >
-> **1.2.1** · 安装 [EMM](https://mod.io/g/drg/m/elytras-mod-manager) 时默认用 **F7** 打开 EMM、**F8** 打开独立复盘。可在 EMM 或 Mod Hub 的 **Damage Recap → Settings** 改键。空间站有上局记录时才显示 **Last Mission**。
+> 安装 [EMM](https://mod.io/g/drg/m/elytras-mod-manager) 时默认用 **F7** 打开 EMM、**F8** 打开独立复盘。可在 EMM 或 Mod Hub 的 **Damage Recap → Settings** 改键。空间站有上局记录时才显示 **Last Mission**。
 
 | Action / 操作 | English | 中文 |
 | --- | --- | --- |
@@ -23,29 +23,29 @@
 | **Vitals** / **Play** | See health and shields or replay the selected data at 0.5×, 1× or 2×. | 查看血盾曲线，或以 0.5×、1×、2× 回放所选数据。 |
 | **Last Mission** | Back on the rig, press the recap key to review your last mission until the next cave loads. | 回到太空站后按复盘键查看「上局复盘」，进入下一次任务时清除。 |
 
-In **1.2**, open **HUD** in the expanded view to change either default key or reset both. The Space Rig tab can be **Auto**, **Always** or **Hidden**. Auto hides it when the **Damage Recap → Last Mission** page in Mod Hub or EMM is available. This page opens the full timeline and accepts mouse input directly. Your shortcut still works when the tab is hidden.
+Open **HUD** in the expanded view to change either default key or reset both. The Space Rig tab can be **Auto**, **Always** or **Hidden**. Auto hides it when the **Damage Recap → Last Mission** page in Mod Hub or EMM is available. Use the mouse to open Details and view the full timeline. Your shortcut still works when the tab is hidden.
 
-**1.2 版**可在详情的「设置」里修改复盘键和按住交互键，也可以重置按键。空间站入口可选「自动」「始终显示」「始终隐藏」。自动模式在 Mod Hub 或 EMM 的 **Damage Recap → Last Mission** 可用时隐藏悬浮入口。该页直接显示整局详情，可直接使用鼠标。隐藏入口后仍能按快捷键复盘。
+可在详情的「设置」里修改复盘键和按住交互键，也可以重置按键。空间站入口可选「自动」「始终显示」「始终隐藏」。自动模式在 Mod Hub 或 EMM 的 **Damage Recap → Last Mission** 可用时隐藏悬浮入口。可直接用鼠标点击「详细复盘」查看时间轴。隐藏入口后仍能按快捷键复盘。
 
 <img src="docs/range-en.gif" width="44%" alt="Select a time range and switch from sources to damage types"> <img src="docs/range.gif" width="44%" alt="调整时间区间，按来源或类型复盘">
 
-**1.3.0 test build** · In a cave, F7 opens a compact summary with the top sources and health and shield losses. The floating Space Rig panel shows the leading source and type. Hold **Left Alt** and select **Details** for the timeline and replay controls. If one source caused all damage and the final hit, the automatic down panel shows the health and shield split alongside the ring.
+**1.3.0** · In a cave, F7 opens a compact summary with the top sources and health and shield losses. The floating Space Rig panel shows the leading source and type. Hold **Left Alt** and select **Details** for the timeline and replay controls. If one source caused all damage and the final hit, the automatic down panel shows the health and shield split alongside the ring.
 
 In Mod Hub, **Last Mission** opens with the top damage source and type above the two rankings. Select **Details** to open the timeline and replay controls. Hiding them keeps your selected interval and filters. Click **Remaining +** in either list to expand it, scroll that list, then use **Show less** in its header. Click a row to filter both lists, then click again to return. The timeline button switches the chart and ring between sources and types.
 
-**1.3.0 测试版** · 局内按复盘键先看承伤总量、来源和血盾损失。空间站悬浮面板先看来源和类型各自的第一名。按住 **左 Alt** 点 **详细复盘** 展开时间轴和回放。倒地时，若唯一来源和致命一击相同，圆环旁改为显示血盾损失。
+**1.3.0** · 局内按复盘键先看承伤总量、来源和血盾损失。空间站悬浮面板先看来源和类型各自的第一名。按住 **左 Alt** 点 **详细复盘** 展开时间轴和回放。倒地时，若唯一来源和致命一击相同，圆环旁改为显示血盾损失。
 
 Mod Hub 的 **上局复盘** 默认突出显示承伤最多的来源和类型，下方并排展示两列排名。点击 **详细复盘** 查看时间轴和回放控件。收起后保留选区和筛选。点击任一列的 **其余合计 +** 展开，滚轮单独滚动这一列，点表头的 **收起** 恢复。点条目筛选两列，再点一次返回。时间轴旁的按钮可切换柱图和圆环的分组。
 
 ## Share a mission / 分享上局
 
-**1.3.0 test build** · After a successful or failed mission, return to the Space Rig and open **Mod Hub → Damage Recap → Last Mission → Save mission PNG**. Each click saves a new 1440-pixel-wide PNG in `FSD/Saved/DamageRecap/`. It covers the entire locally recorded mission, even during replay or when zoomed in. The source and damage type rankings appear side by side. Each shows up to seven rows. Longer lists show the top six and a combined remainder. The header shows your mission class icon when recorded, followed by your current in-game name. If your name is unavailable, the header shows **DEEP ROCK GALACTIC**. Teammates are grouped under **Friendly fire**. Nothing is uploaded.
+**1.3.0** · After a successful or failed mission, return to the Space Rig and open **Mod Hub → Damage Recap → Last Mission → Save mission PNG**. Each click saves a new 1440-pixel-wide PNG in `FSD/Saved/DamageRecap/`. It covers the entire locally recorded mission, even during replay or when zoomed in. The source and damage type rankings appear side by side. Each shows up to seven rows. Longer lists show the top six and a combined remainder. The header shows your mission class icon when recorded, followed by your current in-game name. If your name is unavailable, the header shows **DEEP ROCK GALACTIC**. Teammates are grouped under **Friendly fire**. Nothing is uploaded.
 
-**1.3.0 测试版** · 任务成功或失败并返回空间站后，在 **Mod Hub → Damage Recap → Last Mission** 点击 **生成整局分享图**。每次保存一张宽 1440 像素的 PNG 到游戏目录下的 `FSD/Saved/DamageRecap/`。图片并排展示整局伤害来源和伤害类型的排名、数值和占比，缩放和回放不影响结果。每列最多七行，超过七项时保留前六项，其余合计。标题栏显示上局职业图标和当前游戏昵称。旧档缺少职业时只显示昵称，昵称读不到时显示 **DEEP ROCK GALACTIC**。队友昵称合并为「队友误伤」。图片仅保存在本地。
+**1.3.0** · 任务成功或失败并返回空间站后，在 **Mod Hub → Damage Recap → Last Mission** 点击 **生成整局分享图**。每次保存一张宽 1440 像素的 PNG 到游戏目录下的 `FSD/Saved/DamageRecap/`。图片并排展示整局伤害来源和伤害类型的排名、数值和占比，缩放和回放不影响结果。每列最多七行，超过七项时保留前六项，其余合计。标题栏显示上局职业图标和当前游戏昵称。旧档缺少职业时只显示昵称，昵称读不到时显示 **DEEP ROCK GALACTIC**。队友昵称合并为「队友误伤」。图片仅保存在本地。
 
-The button is only available in Mod Hub. Older records and incomplete missions remain viewable without export. Entering a new cave clears the record and keeps your PNGs.
+The button is only available in Mod Hub. Records without a mission result and incomplete missions remain viewable without export. Entering a new cave clears the record and keeps your PNGs.
 
-仅 Mod Hub 提供此按钮。旧版记录和未确认结算的记录仍可查看。进入下一次任务会清除上局记录，已经保存的图片会保留。
+仅 Mod Hub 提供此按钮。未记录结算结果的旧档和中途退出的记录仍可查看。进入下一次任务会清除上局记录，已经保存的图片会保留。
 
 [中文示例](docs/share-zh.png) · [English example](docs/share-en.png) · In-game exports with test data / 使用测试数据在游戏内导出。
 

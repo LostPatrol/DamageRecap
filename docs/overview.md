@@ -17,13 +17,15 @@
 - 查看生命与护盾变化曲线，定位历次倒地及最危险的战斗片段。
 - 支持动态数据回放，提供 0.5×、1×、2× 三档速度。
 - 存活期间随时查看，返回太空站后仍可复盘上一局。
+- 上局复盘并排显示来源和类型排名。展开「详细复盘」可查看时间轴和回放。
+- 任务结算后，在 Mod Hub 的「上局复盘」点击「生成整局分享图」。图片含上局职业图标和当前昵称，保存在 FSD/Saved/DamageRecap/，不会自动上传。
 
 ![拖动时间轴选区](range.gif)
 ![血盾曲线与承伤回放](replay.gif)
 
 ## ⚙️ 操作与设置
 
-- **F7** 打开或关闭复盘，按住 **左 Alt** 使用鼠标交互。
+- 默认按 **F7**（安装 EMM 时为 **F8**）打开或关闭复盘，按住 **左 Alt** 使用鼠标交互。
 - 支持调整 HUD 位置、大小、透明度及高对比配色。
 - 自动适配中英文，其他语言默认使用英文。
 
@@ -51,13 +53,15 @@ Track the damage you take throughout a mission, break it down by source or type,
 - Follow health and shield changes, jump to previous downs and find the most dangerous moments of the mission.
 - Replay the recorded data at 0.5×, 1× or 2×.
 - Open the recap while alive or review your last mission back on the Space Rig.
+- Last Mission shows source and damage type rankings side by side. Expand Details for the timeline and playback.
+- After a mission ends, select Save mission PNG in Mod Hub’s Last Mission tab. The image includes your mission class icon and current name. It stays on your computer in FSD/Saved/DamageRecap/.
 
 ![Select an interval on the timeline](range-en.gif)
 ![Review health, shields and damage during playback](replay-en.gif)
 
 ## ⚙️ Controls and settings
 
-- Press **F7** to open or close the recap. Hold **Left Alt** to interact with the mouse.
+- Press **F7** (**F8** with EMM) to open or close the recap. Hold **Left Alt** to interact with the mouse.
 - Adjust the HUD position, size and opacity, or switch to high-contrast colors.
 - The HUD follows the game language. Chinese and English are supported, with English as the fallback.
 
