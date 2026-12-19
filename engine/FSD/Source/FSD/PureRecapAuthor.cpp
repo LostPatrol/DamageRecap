@@ -195,6 +195,7 @@ void AddWidgetMembers(UBlueprint* BP)
         Member(Field, RecapType(K2::PC_String, nullptr, true));
     // Avoid swapping eight arc brushes during selection changes.
     Member(TEXT("UsingBriefArc"), RecapType(K2::PC_Boolean));
+    Member(TEXT("MissionClass"), RecapType(K2::PC_String));
     Member(TEXT("TrackedPawn"), RecapType(K2::PC_Object, APlayerCharacter::StaticClass()));
     Member(TEXT("TrackedHealth"), RecapType(K2::PC_Object, UPlayerHealthComponent::StaticClass()));
     for (auto* Field : {TEXT("Events"), TEXT("Losses")})

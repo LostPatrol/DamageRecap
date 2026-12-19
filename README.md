@@ -39,9 +39,9 @@ Mod Hub 的 **上局复盘** 默认突出显示承伤最多的来源和类型，
 
 ## Share a mission / 分享上局
 
-**1.3.0 test build** · After a successful or failed mission, return to the Space Rig and open **Mod Hub → Damage Recap → Last Mission → Save mission PNG**. Each click saves a new 1440-pixel-wide PNG in `FSD/Saved/DamageRecap/`. It covers the entire locally recorded mission, even during replay or when zoomed in. The source and damage type rankings appear side by side. Each shows up to seven rows. Longer lists show the top six and a combined remainder. The header shows your in-game name or **DEEP ROCK GALACTIC** if it is unavailable. Teammates are grouped under **Friendly fire**. Nothing is uploaded.
+**1.3.0 test build** · After a successful or failed mission, return to the Space Rig and open **Mod Hub → Damage Recap → Last Mission → Save mission PNG**. Each click saves a new 1440-pixel-wide PNG in `FSD/Saved/DamageRecap/`. It covers the entire locally recorded mission, even during replay or when zoomed in. The source and damage type rankings appear side by side. Each shows up to seven rows. Longer lists show the top six and a combined remainder. The header shows your mission class icon when recorded, followed by your current in-game name. If your name is unavailable, the header shows **DEEP ROCK GALACTIC**. Teammates are grouped under **Friendly fire**. Nothing is uploaded.
 
-**1.3.0 测试版** · 任务成功或失败并返回空间站后，在 **Mod Hub → Damage Recap → Last Mission** 点击 **生成整局分享图**。每次保存一张宽 1440 像素的 PNG 到游戏目录下的 `FSD/Saved/DamageRecap/`。图片并排展示整局伤害来源和伤害类型的排名、数值和占比，缩放和回放不影响结果。每列最多七行，超过七项时保留前六项，其余合计。标题栏显示自己的游戏昵称，读不到时显示 **DEEP ROCK GALACTIC**。队友昵称合并为「队友误伤」。图片仅保存在本地。
+**1.3.0 测试版** · 任务成功或失败并返回空间站后，在 **Mod Hub → Damage Recap → Last Mission** 点击 **生成整局分享图**。每次保存一张宽 1440 像素的 PNG 到游戏目录下的 `FSD/Saved/DamageRecap/`。图片并排展示整局伤害来源和伤害类型的排名、数值和占比，缩放和回放不影响结果。每列最多七行，超过七项时保留前六项，其余合计。标题栏显示上局职业图标和当前游戏昵称。旧档缺少职业时只显示昵称，昵称读不到时显示 **DEEP ROCK GALACTIC**。队友昵称合并为「队友误伤」。图片仅保存在本地。
 
 The button is only available in Mod Hub. Older records and incomplete missions remain viewable without export. Entering a new cave clears the record and keeps your PNGs.
 
@@ -88,7 +88,7 @@ Totals include health and shield loss observed locally since joining. Recovery n
 
 只记录加入本任务以来本机观察到的生命和护盾有效损失，获救后保留，切换任务清空。出生保护、复活无敌和钢铁意志期间的无效命中计零。治疗与回盾不会抵消之前的损失，致命一击只计实际扣除的部分。面板优先显示敌人或队友名，缺少对象时使用伤害类型。
 
-离开洞穴时，本机将最近一次任务的承伤、血盾、可见状态、倒地时间和来源信息（含相关玩家昵称）存入独立的 `LostPatrol_DownedRecap_Last_1` 槽。下次进入洞穴时清除。中途退出只能回看已记录的部分。
+离开洞穴时，本机将最近一次任务的职业、承伤、血盾、可见状态、倒地时间和来源信息（含相关玩家昵称）存入独立的 `LostPatrol_DownedRecap_Last_1` 槽。下次进入洞穴时清除。中途退出只能回看已记录的部分。
 
 来源和类型是同一批损失的两种分组方式。网络同步可能合并多次攻击或省略中间的恢复，单次采样可能包含多次命中。客机只能统计实际收到的扣减，无法可靠拆分的部分计入总量，归在 **Unattributed** 下。圆环与柱高使用实际伤害值。整数占比用最大余数法分配，合计为 100%。余数相同的项目可能相差 1 个百分点。
 

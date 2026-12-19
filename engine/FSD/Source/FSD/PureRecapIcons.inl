@@ -66,6 +66,25 @@ void PickDamageIcon(FRecapGraph& G, Pin* Label)
     Match(Manual + TEXT("Damage_Type_icons/Icon_DamageType_RockpoxInfection"), FColor(255, 201, 84), {TEXT("Infectious")});
 }
 
+template<typename Visitor>
+Pin* ForEachDwarfIcon(FRecapGraph& G, Pin* Role, Visitor Draw)
+{
+    Pin* Known = nullptr;
+    const auto ClassIcon = [&](const TCHAR* Pawn, const TCHAR* Class, FColor Color) {
+        auto* Match = EqualText(G, Role, Pawn);
+        Known = Known ? G.Calc(TEXT("BooleanOR"), Known, Match) : Match;
+        G.If(Match, [&] {
+            Draw(FString(TEXT("/Game/UI/Art/Icons/Icons_Server/ClassIcons_No_Outline/Class_Icon_Without_Outline_")) + Class, Color);
+        });
+    };
+    // Scout's pawn is named Navigator in the shipping game.
+    ClassIcon(TEXT("BP_GunnerCharacter"), TEXT("Gunner"), FColor(118, 220, 83));
+    ClassIcon(TEXT("BP_EngineerCharacter"), TEXT("Engineer"), FColor(255, 85, 81));
+    ClassIcon(TEXT("BP_DrillerCharacter"), TEXT("Driller"), FColor(255, 215, 57));
+    ClassIcon(TEXT("BP_NavigatorCharacter"), TEXT("Scout"), FColor(69, 178, 255));
+    return Known;
+}
+
 // Prefer a recorded teammate's role over coincidentally matching a stock label.
 void PickIcon(UBlueprint* BP)
 {
@@ -82,16 +101,9 @@ void PickIcon(UBlueprint* BP)
     auto* PlayerName = G.Calc(TEXT("GreaterEqual_IntInt"), Player, TEXT("0"));
     G.If(G.Calc(TEXT("BooleanAND"), PlayerName, Not(G, G.Get(TEXT("PaletteKind")))), [&] {
         auto* Role = G.At(TEXT("PlayerClasses"), Player);
-        const auto ClassIcon = [&](const TCHAR* Pawn, const TCHAR* Class, FColor Color) {
-            G.If(EqualText(G, Role, Pawn), [&] {
-                UseStockIcon(G, FString(TEXT("/Game/UI/Art/Icons/Icons_Server/ClassIcons_No_Outline/Class_Icon_Without_Outline_")) + Class, Color);
-            });
-        };
-        // Scout's pawn is named Navigator in the shipping game.
-        ClassIcon(TEXT("BP_GunnerCharacter"), TEXT("Gunner"), FColor(118, 220, 83));
-        ClassIcon(TEXT("BP_EngineerCharacter"), TEXT("Engineer"), FColor(255, 85, 81));
-        ClassIcon(TEXT("BP_DrillerCharacter"), TEXT("Driller"), FColor(255, 215, 57));
-        ClassIcon(TEXT("BP_NavigatorCharacter"), TEXT("Scout"), FColor(69, 178, 255));
+        ForEachDwarfIcon(G, Role, [&](const FString& Path, FColor Color) {
+            UseStockIcon(G, Path, Color);
+        });
         G.Return();
     });
     PickDamageIcon(G, Name);

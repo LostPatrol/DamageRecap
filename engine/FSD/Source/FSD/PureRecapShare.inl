@@ -225,9 +225,20 @@ struct FCardPainter
         auto* H = Port(Bounds, TEXT("Y"));
         G.If(G.Calc(TEXT("BooleanOR"), G.Calc(TEXT("LessEqual_FloatFloat"), W, TEXT("0")),
                     G.Calc(TEXT("LessEqual_FloatFloat"), H, TEXT("0"))), Fallback);
-        auto* Scale = G.Calc(TEXT("FMin"), Ratio(TEXT("442"), W), Ratio(TEXT("32"), H));
+        auto* HasIcon = ForEachDwarfIcon(G, G.Get(TEXT("MissionClass")), [&](const FString& Path, FColor Color) {
+            auto* Icon = G.Call(UCanvas::StaticClass(), TEXT("K2_DrawTexture"), {
+                {TEXT("ScreenPosition"), XY(TEXT("725"), TEXT("15"))},
+                {TEXT("ScreenSize"), XY(TEXT("34"), TEXT("34"))},
+                {TEXT("CoordinatePosition"), XY(TEXT("0"), TEXT("0"))},
+                {TEXT("CoordinateSize"), XY(TEXT("1"), TEXT("1"))},
+                {TEXT("RenderColor"), FLinearColor::FromSRGBColor(Color).ToString()},
+                {TEXT("BlendMode"), TEXT("BLEND_Translucent")}}, Canvas);
+            Port(Icon, TEXT("RenderTexture"))->DefaultObject = StockTexture(Path);
+        });
+        auto* Left = PickNumber(G, HasIcon, TEXT("768"), TEXT("725"));
+        auto* Scale = G.Calc(TEXT("FMin"), Ratio(PickNumber(G, HasIcon, TEXT("399"), TEXT("442")), W), Ratio(TEXT("32"), H));
         auto* Draw = G.Call(UCanvas::StaticClass(), TEXT("K2_DrawText"), {
-            {TEXT("RenderText"), Name}, {TEXT("ScreenPosition"), XY(TEXT("725"), TEXT("32"))},
+            {TEXT("RenderText"), Name}, {TEXT("ScreenPosition"), XY(Left, TEXT("32"))},
             {TEXT("Scale"), XY(Scale, Scale)}, {TEXT("RenderColor"), Soft.ToString()},
             {TEXT("ShadowColor"), FLinearColor::Transparent.ToString()}, {TEXT("bCentreY"), TEXT("true")}}, Canvas);
         Port(Draw, TEXT("RenderFont"))->DefaultObject = Font;

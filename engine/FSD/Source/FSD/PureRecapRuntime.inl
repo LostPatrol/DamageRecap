@@ -196,6 +196,7 @@ void BindPawn(UBlueprint* BP)
         G.Return();
     });
     auto* Health = G.Get(TEXT("HealthComponent"), Pawn, APlayerCharacter::StaticClass());
+    G.Set(TEXT("MissionClass"), ActorClassName(G, Pawn));
     G.Set(TEXT("TrackedHealth"), Health);
     G.If(Not(G, G.Valid(Health)), [&] { G.Return(); });
     G.Set(TEXT("PreviousHp"), G.Value(UHealthComponentBase::StaticClass(), TEXT("GetHealth"), {}, Health));
