@@ -50,7 +50,8 @@ try{
     Block 191817 0 0 1440 1080
     Copy-HudRegion T_Hub 1080 96 0 0 1080 48 0 0 1440 64
     Inscribe 'DAMAGE RECAP' 'Arial' 30 454 0 274 64 FFC547
-    Inscribe 'DEEP ROCK GALACTIC' 'Arial' 24 725 0 365 64 C9C8BF
+    # The canvas copies this tile only when the local display name is unavailable.
+    Inscribe 'DEEP ROCK GALACTIC' 'Arial' 24 725 3980 365 64 C9C8BF
     Copy-HudRegion T_Hub 1080 96 0 48 30 30 1230 10 44 44
     Block 292723 376 95 1032 88
     foreach($x in 716,1066){Block 494336 $x 109 2 60}
@@ -80,7 +81,7 @@ try{
         }
     }
 
-    # Caption keys are the only text that can reach a share image.
+    # The rankings use fixed captions. Only the header can contain the local display name.
     $entries=[ordered]@{
         total=@('Damage','承伤'); hp=@('Health','生命')
         shield=@('Shield','护盾'); downs=@('Downs','倒地')

@@ -193,6 +193,46 @@ struct FCardPainter
         Port(Draw, TEXT("RenderTexture"))->DefaultObject = StatTexture(Name);
     }
 
+    // Only the owner can appear in the title. Measure with the same runtime font we draw.
+    void PlayerTitle()
+    {
+        const auto Fallback = [&] {
+            Tile(XY(TEXT("725"), TEXT("0")), XY(TEXT("365"), TEXT("64")),
+                 XY(Ratio(TEXT("725"), TEXT("1440")), Ratio(TEXT("3980"), TEXT("4096"))),
+                 XY(Ratio(TEXT("365"), TEXT("1440")), Ratio(TEXT("64"), TEXT("4096"))), FLinearColor::White.ToString());
+            G.Return();
+        };
+        auto* Owner = G.Value(UUserWidget::StaticClass(), TEXT("GetOwningPlayer"), {}, G.Self());
+        G.If(Not(G, G.Valid(Owner)), Fallback);
+        auto* State = G.Get(TEXT("PlayerState"), Owner, AController::StaticClass());
+        G.If(Not(G, G.Valid(State)), Fallback);
+        auto* Name = SingleLineName(G, G.Value(APlayerState::StaticClass(), TEXT("GetPlayerName"), {}, State));
+        G.If(Not(G, HasText(G, Name)), Fallback);
+        // Canvas rasterizes at LegacyFontSize before scaling. Reference the engine faces
+        // at card resolution so short names don't enlarge the small HUD glyphs.
+        auto* Stock = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/Roboto.Roboto"));
+        check(Stock);
+        auto* Font = NewObject<UFont>(G.BP->GetOutermost(), TEXT("CardTitleFont"));
+        Font->FontCacheType = EFontCacheType::Runtime;
+        Font->CompositeFont = Stock->CompositeFont;
+        Font->LegacyFontName = TEXT("Bold");
+        Font->LegacyFontSize = 20;
+        auto* Measure = G.Call(UCanvas::StaticClass(), TEXT("K2_TextSize"),
+            {{TEXT("RenderText"), Name}, {TEXT("Scale"), XY(TEXT("1"), TEXT("1"))}}, Canvas);
+        Port(Measure, TEXT("RenderFont"))->DefaultObject = Font;
+        auto* Bounds = G.Call(Math::StaticClass(), TEXT("BreakVector2D"), {{TEXT("InVec"), Port(Measure, TEXT("ReturnValue"))}});
+        auto* W = Port(Bounds, TEXT("X"));
+        auto* H = Port(Bounds, TEXT("Y"));
+        G.If(G.Calc(TEXT("BooleanOR"), G.Calc(TEXT("LessEqual_FloatFloat"), W, TEXT("0")),
+                    G.Calc(TEXT("LessEqual_FloatFloat"), H, TEXT("0"))), Fallback);
+        auto* Scale = G.Calc(TEXT("FMin"), Ratio(TEXT("442"), W), Ratio(TEXT("32"), H));
+        auto* Draw = G.Call(UCanvas::StaticClass(), TEXT("K2_DrawText"), {
+            {TEXT("RenderText"), Name}, {TEXT("ScreenPosition"), XY(TEXT("725"), TEXT("32"))},
+            {TEXT("Scale"), XY(Scale, Scale)}, {TEXT("RenderColor"), Soft.ToString()},
+            {TEXT("ShadowColor"), FLinearColor::Transparent.ToString()}, {TEXT("bCentreY"), TEXT("true")}}, Canvas);
+        Port(Draw, TEXT("RenderFont"))->DefaultObject = Font;
+    }
+
     void Summary(Pin* Height)
     {
         Tile(XY(TEXT("0"),TEXT("0")), XY(TEXT("1440"),Height), XY(TEXT("0"),TEXT("0")),
@@ -319,6 +359,8 @@ void MakeShare(UBlueprint* BP)
     RecapTexture(TEXT("Share"), 720, 2048);
     ShareAccess(BP);
     CardStats(BP);
+    auto Title = RecapFunction(BP, TEXT("PaintCardTitle"), {{TEXT("Surface"), RecapType(K2::PC_Object, UCanvas::StaticClass())}});
+    FCardPainter{Title, RecapInput(Title, TEXT("Surface"))}.PlayerTitle();
     Apportion(BP, true);
     CompileRecap(BP);
     for (bool Types : {false, true})
@@ -351,6 +393,7 @@ void MakeShare(UBlueprint* BP)
         FCardPainter Painter{G,Canvas};
         Painter.Summary(Height);
         auto DrawRows = [&](const TCHAR* Name) { G.Local(Name, {{TEXT("Surface"), Canvas}}); };
+        DrawRows(TEXT("PaintCardTitle"));
         DrawRows(TEXT("PaintSources"));
         G.Local(TEXT("CountKinds"));
         G.Local(TEXT("ApportionCard"));

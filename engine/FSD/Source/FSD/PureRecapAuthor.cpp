@@ -29,6 +29,7 @@
 #include "EdGraphSchema_K2.h"
 #include "Engine/Texture2D.h"
 #include "Engine/Canvas.h"
+#include "Engine/Font.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Kismet/KismetRenderingLibrary.h"
 #include "GameFramework/PlayerController.h"

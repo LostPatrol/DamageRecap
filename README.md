@@ -39,9 +39,9 @@ Mod Hub 的 **上局复盘** 默认突出显示承伤最多的来源和类型，
 
 ## Share a mission / 分享上局
 
-**1.3.0 test build** · After a successful or failed mission, return to the Space Rig and open **Mod Hub → Damage Recap → Last Mission → Save mission PNG**. Each click saves a new 1440-pixel-wide PNG in `FSD/Saved/DamageRecap/`. It covers the entire locally recorded mission, even during replay or when zoomed in. The source and damage type rankings appear side by side. Each shows up to seven rows. Longer lists show the top six and a combined remainder. Player names are grouped under **Friendly fire**. Nothing is uploaded.
+**1.3.0 test build** · After a successful or failed mission, return to the Space Rig and open **Mod Hub → Damage Recap → Last Mission → Save mission PNG**. Each click saves a new 1440-pixel-wide PNG in `FSD/Saved/DamageRecap/`. It covers the entire locally recorded mission, even during replay or when zoomed in. The source and damage type rankings appear side by side. Each shows up to seven rows. Longer lists show the top six and a combined remainder. The header shows your in-game name or **DEEP ROCK GALACTIC** if it is unavailable. Teammates are grouped under **Friendly fire**. Nothing is uploaded.
 
-**1.3.0 测试版** · 任务成功或失败并返回空间站后，在 **Mod Hub → Damage Recap → Last Mission** 点击 **生成整局分享图**。每次保存一张宽 1440 像素的 PNG 到游戏目录下的 `FSD/Saved/DamageRecap/`。图片并排展示整局伤害来源和伤害类型的排名、数值和占比，缩放和回放不影响结果。每列最多七行，超过七项时保留前六项，其余合计。队友昵称合并为「队友误伤」。图片仅保存在本地。
+**1.3.0 测试版** · 任务成功或失败并返回空间站后，在 **Mod Hub → Damage Recap → Last Mission** 点击 **生成整局分享图**。每次保存一张宽 1440 像素的 PNG 到游戏目录下的 `FSD/Saved/DamageRecap/`。图片并排展示整局伤害来源和伤害类型的排名、数值和占比，缩放和回放不影响结果。每列最多七行，超过七项时保留前六项，其余合计。标题栏显示自己的游戏昵称，读不到时显示 **DEEP ROCK GALACTIC**。队友昵称合并为「队友误伤」。图片仅保存在本地。
 
 The button is only available in Mod Hub. Older records and incomplete missions remain viewable without export. Entering a new cave clears the record and keeps your PNGs.
 
