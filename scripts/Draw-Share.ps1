@@ -11,12 +11,6 @@ $g=[Graphics]::FromImage($sheet)
 $g.SmoothingMode=[SmoothingMode]::AntiAlias
 $g.TextRenderingHint=[Drawing.Text.TextRenderingHint]::AntiAliasGridFit
 function Ink($rgb){[ColorTranslator]::FromHtml("#$rgb")}
-function Rock($rgb,[int[]]$xy){
-    $b=[SolidBrush]::new((Ink $rgb))
-    $points=for($i=0;$i -lt $xy.Length;$i+=2){[Point]::new($xy[$i],$xy[$i+1])}
-    $g.FillPolygon($b,[Point[]]$points)
-    $b.Dispose()
-}
 function Inscribe($s,$face,$size,$x,$y,$width,$height,$rgb='FFFFFF',$align='Near'){
     $style='Bold'
     $format=[StringFormat]::GenericTypographic.Clone()
@@ -60,9 +54,6 @@ try{
     Copy-HudRegion T_Hub 1080 96 0 48 30 30 1230 10 44 44
     Block 292723 376 95 1032 88
     foreach($x in 716,1066){Block 494336 $x 109 2 60}
-    Copy-HudRegion T_Hub 1080 96 30 48 30 30 391 112 54 54
-    Copy-HudRegion T_Hub 1080 96 60 48 30 30 735 112 54 54
-    Rock FFC547 1099,120,1117,120,1117,141,1129,141,1108,162,1087,141,1099,141
     Copy-HudRegion T_Hub 1080 96 150 48 30 30 376 199 42 42
     Block 292723 376 253 1032 100
     Block 494336 376 352 1032 2

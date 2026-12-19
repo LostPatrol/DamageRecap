@@ -181,6 +181,18 @@ struct FCardPainter
         });
     }
 
+    // Reference the stock UI package. Only the editor needs a placeholder.
+    void StatIcon(const TCHAR* Name, int X, int Side, const FLinearColor& Tint)
+    {
+        auto* Draw = G.Call(UCanvas::StaticClass(), TEXT("K2_DrawTexture"), {
+            {TEXT("ScreenPosition"), XY(FString::FromInt(X-Side/2), FString::FromInt(139-Side/2))},
+            {TEXT("ScreenSize"), XY(FString::FromInt(Side), FString::FromInt(Side))},
+            {TEXT("CoordinatePosition"), XY(TEXT("0"), TEXT("0"))},
+            {TEXT("CoordinateSize"), XY(TEXT("1"), TEXT("1"))},
+            {TEXT("RenderColor"), Tint.ToString()}, {TEXT("BlendMode"), TEXT("BLEND_Translucent")}}, Canvas);
+        Port(Draw, TEXT("RenderTexture"))->DefaultObject = StockTexture(FString(TEXT("/Game/UI/Art/Icons/Icons_Misc/")) + Name);
+    }
+
     void Summary(Pin* Height)
     {
         Tile(XY(TEXT("0"),TEXT("0")), XY(TEXT("1440"),Height), XY(TEXT("0"),TEXT("0")),
@@ -191,6 +203,9 @@ struct FCardPainter
         auto* Points = Digits(G.Calc(TEXT("Round"), Total));
         G.If(G.Calc(TEXT("Less_FloatFloat"), Total, TEXT("99999.5")), [&] { Write(Points, 188, TEXT("176"), 42, Ink.ToString(), false, true); },
             [&] { Write(Points, 188, TEXT("187"), 30, Ink.ToString(), false, true); });
+        StatIcon(TEXT("Icon_Health"), 418, 44, HealthColor);
+        StatIcon(TEXT("Icon_Shield"), 762, 44, ShieldColor);
+        StatIcon(TEXT("Icon_Dwarf_Down"), 1108, 44, Accent);
         Label(TEXT("1"), 453, TEXT("121"), Soft);
         Label(TEXT("2"), 796, TEXT("121"), Soft);
         Label(TEXT("3"), 1140, TEXT("121"), Soft);
