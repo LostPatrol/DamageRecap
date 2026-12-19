@@ -212,6 +212,31 @@ void BuildPalette(UBlueprint* BP)
             Append(G, TEXT("PaletteLabels"), RecapName(G, Name, G.Get(TEXT("PaletteKind"))));
         });
     };
+    // A Hub page resolves both dictionaries once per language or colour change.
+    // Ranking the second column must not invalidate the timeline on each drag.
+    G.If(G.Get(TEXT("HubReview")), [&] {
+        G.If(Not(G, G.Get(TEXT("PaletteReady"))), [&] {
+            G.Array(TEXT("Array_Clear"), TEXT("SourceBadges"));
+            for (bool Types : {false, true})
+            {
+                Resolve(Types);
+                G.Set(Types ? TEXT("KindLabels") : TEXT("SourceLabels"), G.Get(TEXT("PaletteLabels")));
+                G.Set(Types ? TEXT("KindIcons") : TEXT("SourceIcons"), G.Get(TEXT("PaletteIcons")));
+                G.Set(Types ? TEXT("KindColors") : TEXT("SourceColors"), G.Get(TEXT("PaletteColors")));
+            }
+            G.Set(TEXT("PaletteReady"), TEXT("true"));
+            G.Set(TEXT("WaveReady"), TEXT("false"));
+        });
+        const auto Select = [&](bool Types) {
+            G.Set(TEXT("PaletteKind"), Types ? TEXT("true") : TEXT("false"));
+            G.Set(TEXT("PaletteNames"), G.Get(Types ? TEXT("Kinds") : TEXT("Sources")));
+            G.Set(TEXT("PaletteLabels"), G.Get(Types ? TEXT("KindLabels") : TEXT("SourceLabels")));
+            G.Set(TEXT("PaletteIcons"), G.Get(Types ? TEXT("KindIcons") : TEXT("SourceIcons")));
+            G.Set(TEXT("PaletteColors"), G.Get(Types ? TEXT("KindColors") : TEXT("SourceColors")));
+        };
+        G.If(G.Get(TEXT("ByKind")), [&] { Select(true); }, [&] { Select(false); });
+        G.Return();
+    });
     // Refresh source styling even if a contrast or language change occurs in type mode.
     auto* NeedSources = G.Calc(TEXT("BooleanOR"), Not(G, G.Get(TEXT("ByKind"))), Not(G, G.Get(TEXT("PaletteReady"))));
     G.If(NeedSources, [&] {

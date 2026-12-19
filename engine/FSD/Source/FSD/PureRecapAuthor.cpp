@@ -131,9 +131,14 @@ void AddWidgetMembers(UBlueprint* BP)
     for (auto* Field : {TEXT("PairEnds"), TEXT("DisplayIds")})
         Member(Field, RecapType(K2::PC_Int, nullptr, true));
     // Hub-only presentation state. None of these fields belong in a save slot.
-    Member(TEXT("HubAll"), RecapType(K2::PC_Boolean));
-    Member(TEXT("HubOffset"), RecapType(K2::PC_Int));
-    Member(TEXT("HubOrder"), RecapType(K2::PC_Int, nullptr, true));
+    for (bool Types : {false, true})
+    {
+        Member(*HubField(Types, TEXT("HubAll")), RecapType(K2::PC_Boolean));
+        Member(*HubField(Types, TEXT("HubOffset")), RecapType(K2::PC_Int));
+        for (auto* Field : {TEXT("HubOrder"), TEXT("HubShares")})
+            Member(*HubField(Types, Field), RecapType(K2::PC_Int, nullptr, true));
+        Member(*HubField(Types, TEXT("HubAmounts")), RecapType(K2::PC_Float, nullptr, true));
+    }
     for (auto* Field : {TEXT("HubLeft"), TEXT("HubRight")})
         Member(Field, RecapType(K2::PC_Object, UImage::StaticClass(), true));
     for (auto* Field : {TEXT("FocusName")})
@@ -185,7 +190,7 @@ void AddWidgetMembers(UBlueprint* BP)
         Member(Field, RecapType(K2::PC_Int));
     for (auto* Field : {TEXT("FitLine"), TEXT("FitBest")})
         Member(Field, RecapType(K2::PC_String));
-    for (auto* Field : {TEXT("PaletteLabels"), TEXT("FitKeys"), TEXT("FitValues")})
+    for (auto* Field : {TEXT("PaletteLabels"), TEXT("SourceLabels"), TEXT("KindLabels"), TEXT("FitKeys"), TEXT("FitValues")})
         Member(Field, RecapType(K2::PC_String, nullptr, true));
     // Avoid swapping eight arc brushes during selection changes.
     Member(TEXT("UsingBriefArc"), RecapType(K2::PC_Boolean));
@@ -204,9 +209,9 @@ void AddWidgetMembers(UBlueprint* BP)
         Member(Field, RecapType(K2::PC_Struct, FSlateBrush::StaticStruct()));
     Member(TEXT("SourceBadges"), RecapType(K2::PC_Int, nullptr, true));
     // Preserve fatal-source styling across changes to the active grouping.
-    for (auto* Field : {TEXT("PaletteIcons"), TEXT("SourceIcons")})
+    for (auto* Field : {TEXT("PaletteIcons"), TEXT("SourceIcons"), TEXT("KindIcons")})
         Member(Field, RecapType(K2::PC_Object, UTexture2D::StaticClass(), true));
-    for (auto* Field : {TEXT("PaletteColors"), TEXT("SourceColors")})
+    for (auto* Field : {TEXT("PaletteColors"), TEXT("SourceColors"), TEXT("KindColors")})
         Member(Field, RecapType(K2::PC_Struct, TBaseStructure<FLinearColor>::Get(), true));
     for (auto* Field : {TEXT("BaseTone"), TEXT("CandidateTone"), TEXT("RowColor")})
         Member(Field, RecapType(K2::PC_Struct, TBaseStructure<FLinearColor>::Get()));
@@ -321,7 +326,9 @@ UClass* MakeWidget()
     RecapSummary(BP);
     AdvancePlay(BP);
     CompileRecap(BP);
-    HubWindow(BP);
+    for (bool Types : {false, true}) HubWindow(BP, Types);
+    CompileRecap(BP);
+    for (bool Types : {false, true}) RankHubAxis(BP, Types);
     CompileRecap(BP);
     HubRanking(BP);
     CompileRecap(BP);

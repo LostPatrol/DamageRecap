@@ -15,21 +15,51 @@ void MoveInto(FRecapGraph& G, Pin* Item, Pin* Dock)
 // Space Rig mode has the same three stored values as the standalone cycle button.
 void HubChoices(UBlueprint* BP)
 {
-    for (bool Expand : {true, false})
+    for (bool Types : {false, true})
     {
-        auto G = RecapFunction(BP, Expand ? TEXT("ShowHubRows") : TEXT("FoldHubRows"));
-        G.Set(TEXT("HubAll"), Expand ? TEXT("true") : TEXT("false"));
-        // Reveal the first previously hidden item as soon as the list opens.
-        G.Set(TEXT("HubOffset"), FString::FromInt(Expand ? DetailRows - 1 : 0));
-        G.Local(TEXT("RankHubSources"));
+        const auto Field = [Types](const TCHAR* Name) { return HubField(Types, Name); };
+        auto Fold = RecapFunction(BP, *Field(TEXT("FoldHubRows")));
+        Fold.Set(*Field(TEXT("HubAll")), TEXT("false"));
+        Fold.Set(*Field(TEXT("HubOffset")), TEXT("0"));
+        Fold.Local(TEXT("RankHubSources"));
+
+        auto Scroll = RecapFunction(BP, *Field(TEXT("ScrollHubRows")), {{TEXT("Value"), RecapType(K2::PC_Float)}});
+        auto* At = Scroll.Calc(TEXT("Subtract_FloatFloat"), TEXT("1"), RecapInput(Scroll, TEXT("Value")));
+        auto* Index = Scroll.Calc(TEXT("Round"), Scroll.Calc(TEXT("Multiply_FloatFloat"), At, LastHubOffset(Scroll, Types)));
+        Scroll.If(Scroll.Calc(TEXT("NotEqual_IntInt"), Index, Scroll.Get(*Field(TEXT("HubOffset")))), [&] {
+            Scroll.Set(*Field(TEXT("HubOffset")), Index);
+            Scroll.Local(*Field(TEXT("RefreshHubRows")));
+        });
+        for (int i = 0; i < DetailRows; ++i)
+        {
+            auto G = RecapFunction(BP, *RowName(TEXT("HubRowClick"), i + (Types ? DetailRows : 0)));
+            auto* Position = G.Calc(TEXT("Add_IntInt"), G.Get(*Field(TEXT("HubOffset"))), FString::FromInt(i));
+            G.If(G.Calc(TEXT("GreaterEqual_IntInt"), Position, G.Length(*Field(TEXT("HubOrder")))), [&] { G.Return(); });
+            auto* Id = G.At(*Field(TEXT("HubOrder")), Position);
+            if (i == DetailRows - 1)
+            {
+                G.If(G.Calc(TEXT("Less_IntInt"), Id, TEXT("0")), [&] {
+                    G.Set(*Field(TEXT("HubAll")), TEXT("true"));
+                    G.Set(*Field(TEXT("HubOffset")), FString::FromInt(DetailRows - 1));
+                    G.Local(TEXT("RankHubSources"));
+                    G.Return();
+                });
+            }
+            G.If(G.Get(TEXT("Drilling")), [&] {
+                G.Set(TEXT("Drilling"), TEXT("false"));
+                G.Set(TEXT("ByKind"), Not(G, G.Get(TEXT("ByKind"))));
+            }, [&] {
+                G.Set(TEXT("FilterId"), Id);
+                G.Set(TEXT("FocusName"), G.At(Types ? TEXT("Kinds") : TEXT("Sources"), Id));
+                G.Set(TEXT("Drilling"), TEXT("true"));
+                G.Set(TEXT("ByKind"), Types ? TEXT("false") : TEXT("true"));
+            });
+            G.Set(TEXT("HubOffset"), TEXT("0"));
+            G.Set(TEXT("TypeHubOffset"), TEXT("0"));
+            G.Set(TEXT("WaveReady"), TEXT("false"));
+            G.Local(TEXT("RenderRecap"));
+        }
     }
-    auto Scroll = RecapFunction(BP, TEXT("ScrollHubRows"), {{TEXT("Value"), RecapType(K2::PC_Float)}});
-    auto* At = Scroll.Calc(TEXT("Subtract_FloatFloat"), TEXT("1"), RecapInput(Scroll, TEXT("Value")));
-    auto* Index = Scroll.Calc(TEXT("Round"), Scroll.Calc(TEXT("Multiply_FloatFloat"), At, LastHubOffset(Scroll)));
-    Scroll.If(Scroll.Calc(TEXT("NotEqual_IntInt"), Index, Scroll.Get(TEXT("HubOffset"))), [&] {
-        Scroll.Set(TEXT("HubOffset"), Index);
-        Scroll.Local(TEXT("RefreshHubRows"));
-    });
     for (bool Size : {true, false})
     {
         auto G = RecapFunction(BP, Size ? TEXT("IncreaseHubScale") : TEXT("IncreaseHubOpacity"));
@@ -62,12 +92,15 @@ void EnsureScreen(FRecapGraph& G)
         const auto Click = [&](const TCHAR* Id, const TCHAR* Action) {
             BindControl(G, Id, Action, UButton::StaticClass(), TEXT("OnClicked"), true);
         };
-        for (int i = 0; i < DetailRows; ++i)
-            Click(*RowName(TEXT("Drill"), i), *RowName(TEXT("FilterRow"), i));
+        for (int i = 0; i < DetailRows * 2; ++i)
+            Click(*RowName(TEXT("Drill"), i), *RowName(TEXT("HubRowClick"), i));
         Click(TEXT("SaveCard"), TEXT("SaveMissionCard"));
-        Click(TEXT("ExpandList"), TEXT("ShowHubRows"));
-        Click(TEXT("CollapseList"), TEXT("FoldHubRows"));
-        BindControl(G, TEXT("ListScroll"), TEXT("ScrollHubRows"), USlider::StaticClass(), TEXT("OnValueChanged"), true);
+        for (bool Types : {false, true})
+        {
+            Click(*HubField(Types, TEXT("CollapseList")), *HubField(Types, TEXT("FoldHubRows")));
+            BindControl(G, *HubField(Types, TEXT("ListScroll")), *HubField(Types, TEXT("ScrollHubRows")),
+                        USlider::StaticClass(), TEXT("OnValueChanged"), true);
+        }
         Click(TEXT("ModeButton"), TEXT("ToggleMode"));
         Click(TEXT("Short"), TEXT("ShortRange"));
         Click(TEXT("Wide"), TEXT("WideRange"));
@@ -122,8 +155,12 @@ void EmbedReview(UBlueprint* BP)
             Close.Set(TEXT("ShareDock"), TEXT(""));
             ScreenShow(Close, TEXT("ShareGroup"), TEXT("Collapsed"));
             HideReview(Open);
-            Open.Set(TEXT("HubOffset"), TEXT("0"));
-            Open.Set(TEXT("HubAll"), TEXT("false"));
+            Open.Set(TEXT("PaletteReady"), TEXT("false"));
+            for (bool Types : {false, true})
+            {
+                Open.Set(*HubField(Types, TEXT("HubOffset")), TEXT("0"));
+                Open.Set(*HubField(Types, TEXT("HubAll")), TEXT("false"));
+            }
             MoveInto(Open, Open.Self(), Dock);
             MoveInto(Open, Open.Get(TEXT("HubScreen")), Open.Get(TEXT("Spread")));
             MoveInto(Open, Open.Get(TEXT("PlotLayer")), ScreenItem(Open, TEXT("ChartDock")));

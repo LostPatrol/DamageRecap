@@ -575,7 +575,13 @@ void SetLegend(FRecapGraph& G, int32 Index, Pin* Total)
 }
 
 void ScreenShow(FRecapGraph& G, const TCHAR* Name, const TCHAR* Visibility);
-Pin* LastHubOffset(FRecapGraph& G);
+// The two lists use separate controls and offsets. Their row widget indices never overlap.
+FString HubField(bool Types, const TCHAR* Field)
+{
+    return Types ? FString(TEXT("Type")) + Field : FString(Field);
+}
+
+Pin* LastHubOffset(FRecapGraph& G, bool Types);
 // Use the same amount order, tie handling and pre-apportioned shares on both surfaces.
 void NextSource(FRecapGraph& G)
 {
@@ -660,9 +666,11 @@ void Render(UBlueprint* BP)
     G.Local(TEXT("KeyLabels"));
     G.If(G.Get(TEXT("Expanded")), [&] { G.Local(TEXT("PlayLabels")); });
     G.Local(TEXT("PositionPanel"));
-    G.Local(TEXT("BuildPalette"));
-    G.Local(TEXT("BuildSnapshot"));
-    G.Local(TEXT("Apportion"));
+    G.If(G.Get(TEXT("HubReview")), [&] { G.Local(TEXT("RankHubSources")); }, [&] {
+        G.Local(TEXT("BuildPalette"));
+        G.Local(TEXT("BuildSnapshot"));
+        G.Local(TEXT("Apportion"));
+    });
     auto* Total = G.Calc(TEXT("Add_FloatFloat"), G.Get(TEXT("SnapshotHp")), G.Get(TEXT("SnapshotShield")));
     Label(G, TEXT("Primary"), Number(G, Total));
     G.If(G.Calc(TEXT("Greater_FloatFloat"), Total, TEXT("0")), [&] {
@@ -672,7 +680,7 @@ void Render(UBlueprint* BP)
         Label(G, TEXT("NoHits"), LocalText(G, TEXT("No damage recorded"), TEXT("暂无承伤记录")));
         Visible(G, TEXT("SourceRing"), false);
     });
-    G.If(G.Get(TEXT("HubReview")), [&] { G.Local(TEXT("RankHubSources")); }, [&] {
+    G.If(Not(G, G.Get(TEXT("HubReview"))), [&] {
         G.Array(TEXT("Array_Clear"), TEXT("DisplayIds"));
         G.Set(TEXT("SortTotals"), G.Get(TEXT("SourceTotals")));
         G.Set(TEXT("Remaining"), Total);

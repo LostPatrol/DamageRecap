@@ -363,6 +363,7 @@ void UpdateReview(UBlueprint* BP)
             G.If(Not(G, G.Get(TEXT("Browsing"))), [&] { G.Return(); });
         });
         G.Set(TEXT("PaletteReady"), TEXT("false"));
+        G.If(G.Get(TEXT("HubReview")), [&] { G.Local(TEXT("RefreshShare")); });
         G.Set(TEXT("RefreshingLanguage"), TEXT("true"));
         G.Local(TEXT("RenderRecap"));
         G.Set(TEXT("RefreshingLanguage"), TEXT("false"));
